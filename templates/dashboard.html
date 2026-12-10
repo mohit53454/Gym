@@ -2,20 +2,13 @@
 {% block title %}Dashboard{% endblock %}
 {% block eyebrow %}Command Center{% endblock %}
 {% block heading %}DASHBOARD{% endblock %}
-{% block description %}Every lead, member, payment and renewal in one place. Act before they expire.{% endblock %}
+{% block description %}Track leads, members, payments and renewals. Act before they expire.{% endblock %}
 {% block actions %}
 <a class="btn btn-primary" href="/add_lead"><i class="fa-solid fa-plus"></i> Add Lead</a>
-<a class="btn btn-ghost" href="/new_member"><i class="fa-solid fa-user-plus"></i> Register Member</a>
+<a class="btn btn-ghost" href="/new_member"><i class="fa-solid fa-user-plus"></i> Register</a>
 <a class="btn btn-ghost" href="/export/members"><i class="fa-solid fa-file-csv"></i> Export</a>
 {% endblock %}
 {% block content %}
-<section class="panel" style="margin-bottom:20px; background:linear-gradient(135deg, rgba(225,29,72,0.24), rgba(10,10,10,0.98));">
-  <div style="display:grid; gap:6px;">
-    <div style="font-family:'Anton',sans-serif; letter-spacing:0.08em; font-size:1.6rem; color:#fff;">CONTROL ROOM</div>
-    <p class="poster-sub" style="margin:0;">Track members, leads, renewals and revenue. Move fast on what matters today.</p>
-  </div>
-</section>
-
 <div class="stats-grid">
   <div class="stat-card">
     <div class="icon"><i class="fa-solid fa-users"></i></div>
@@ -52,85 +45,110 @@
 <div class="grid-2 section">
   <section class="panel">
     <div class="section-title">
-      <div><h3>Hot Leads</h3><p>Joining in the next 7 days</p></div>
-      <a class="btn btn-ghost btn-sm" href="/inquiries"><i class="fa-solid fa-arrow-right"></i> View all</a>
+      <div><h3>Do This Today</h3><p>Top actions that need your attention</p></div>
+      <a class="btn btn-ghost btn-sm" href="/members"><i class="fa-solid fa-arrow-right"></i> All members</a>
     </div>
-    {% if hot_inquiries %}
+    <div class="action-list">
+      {% if expired_members %}
+      {% for member in expired_members %}
+      <div class="action-item">
+        <div class="meta">
+          <div class="title">{{ member['name'] }}</div>
+          <div class="sub">Expired on {{ member['expiry_date'] }} &middot; {{ member['plan_name'] }}</div>
+        </div>
+        <div class="right">
+          <a class="btn btn-primary btn-sm" href="/renew_member/{{ member['id'] }}"><i class="fa-solid fa-rotate"></i> Renew</a>
+        </div>
+      </div>
+      {% endfor %}
+      {% else %}
+      <div class="empty-state" style="padding:24px 12px;">
+        <div class="icon"><i class="fa-solid fa-circle-check"></i></div>
+        <h3>Nothing urgent</h3>
+        <p>No expired members right now. Great work.</p>
+      </div>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="section-title">
+      <div><h3>Hot Leads</h3><p>Joining in the next 7 days</p></div>
+      <a class="btn btn-ghost btn-sm" href="/inquiries"><i class="fa-solid fa-arrow-right"></i> All leads</a>
+    </div>
+    <div class="action-list">
+      {% if hot_inquiries %}
       {% for inquiry in hot_inquiries %}
-      <div class="card" style="margin-top:12px; border-color:rgba(225,29,72,0.30);">
-        <div style="display:flex; justify-content:space-between; gap:10px; align-items:start;">
-          <div>
-            <strong>{{ inquiry['name'] }}</strong>
-            <div class="note">{{ inquiry['plan_interest'] }} &middot; Join {{ inquiry['expected_join_date'] }}</div>
-          </div>
+      <div class="action-item">
+        <div class="meta">
+          <div class="title">{{ inquiry['name'] }}</div>
+          <div class="sub">{{ inquiry['plan_interest'] }} &middot; Join {{ inquiry['expected_join_date'] }}</div>
+        </div>
+        <div class="right">
           <span class="badge info">Hot</span>
         </div>
       </div>
       {% endfor %}
-    {% else %}
-      <div class="empty-state">
+      {% else %}
+      <div class="empty-state" style="padding:24px 12px;">
         <div class="icon"><i class="fa-solid fa-user-plus"></i></div>
         <h3>No hot leads</h3>
-        <p>No inquiries are joining this week. Add a new lead to keep the pipeline full.</p>
+        <p>No inquiries are joining this week. Add a lead to keep the pipeline full.</p>
         <a class="btn btn-primary btn-sm" href="/add_lead"><i class="fa-solid fa-plus"></i> Add Lead</a>
       </div>
-    {% endif %}
+      {% endif %}
+    </div>
   </section>
+</div>
 
+<div class="grid-2 section">
   <section class="panel">
     <div class="section-title">
       <div><h3>Expiring Soon</h3><p>Memberships ending in 7 days</p></div>
       <a class="btn btn-ghost btn-sm" href="/members"><i class="fa-solid fa-arrow-right"></i> View all</a>
     </div>
-    {% if expiry_soon %}
+    <div class="action-list">
+      {% if expiry_soon %}
       {% for member in expiry_soon %}
-      <div class="card" style="margin-top:12px; border-color:rgba(245,158,11,0.30);">
-        <div style="display:flex; justify-content:space-between; gap:10px; align-items:start;">
-          <div>
-            <strong>{{ member['name'] }}</strong>
-            <div class="note">{{ member['plan_name'] }} &middot; Expires {{ member['expiry_date'] }}</div>
-          </div>
+      <div class="action-item">
+        <div class="meta">
+          <div class="title">{{ member['name'] }}</div>
+          <div class="sub">{{ member['plan_name'] }} &middot; Expires {{ member['expiry_date'] }}</div>
+        </div>
+        <div class="right">
           <span class="badge warning">Soon</span>
+          <a class="btn btn-ghost btn-sm" href="/renew_member/{{ member['id'] }}"><i class="fa-solid fa-rotate"></i></a>
         </div>
       </div>
       {% endfor %}
-    {% else %}
-      <div class="empty-state">
+      {% else %}
+      <div class="empty-state" style="padding:24px 12px;">
         <div class="icon"><i class="fa-solid fa-calendar-check"></i></div>
         <h3>All clear</h3>
-        <p>No memberships expiring this week. Great retention.</p>
+        <p>No memberships expiring this week.</p>
       </div>
-    {% endif %}
+      {% endif %}
+    </div>
   </section>
-</div>
 
-<div class="section panel">
-  <div class="section-title">
-    <div><h3>Expired Members</h3><p>Members who need renewal now</p></div>
-    <a class="btn btn-ghost btn-sm" href="/members"><i class="fa-solid fa-arrow-right"></i> View all</a>
-  </div>
-  {% if expired_members %}
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th>Name</th><th>Plan</th><th>Expired On</th><th>Action</th></tr></thead>
-        <tbody>
-          {% for member in expired_members %}
-          <tr>
-            <td><strong>{{ member['name'] }}</strong></td>
-            <td>{{ member['plan_name'] }}</td>
-            <td><span class="badge expired">{{ member['expiry_date'] }}</span></td>
-            <td><a class="btn btn-primary btn-sm" href="/renew_member/{{ member['id'] }}"><i class="fa-solid fa-rotate"></i> Renew</a></td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
+  <section class="panel">
+    <div class="section-title">
+      <div><h3>Quick Links</h3><p>Jump to common tasks</p></div>
     </div>
-  {% else %}
-    <div class="empty-state">
-      <div class="icon"><i class="fa-solid fa-circle-check"></i></div>
-      <h3>No expired members</h3>
-      <p>Everyone is active. Keep the momentum going.</p>
+    <div class="action-list">
+      <div class="action-item">
+        <div class="meta"><div class="title">Record attendance</div><div class="sub">Mark who showed up today</div></div>
+        <div class="right"><a class="btn btn-ghost btn-sm" href="/attendance"><i class="fa-solid fa-arrow-right"></i></a></div>
+      </div>
+      <div class="action-item">
+        <div class="meta"><div class="title">Record payment</div><div class="sub">Add a payment from a member profile</div></div>
+        <div class="right"><a class="btn btn-ghost btn-sm" href="/members"><i class="fa-solid fa-arrow-right"></i></a></div>
+      </div>
+      <div class="action-item">
+        <div class="meta"><div class="title">Send reminders</div><div class="sub">Notify members about renewals</div></div>
+        <div class="right"><a class="btn btn-ghost btn-sm" href="/reminders"><i class="fa-solid fa-arrow-right"></i></a></div>
+      </div>
     </div>
-  {% endif %}
+  </section>
 </div>
 {% endblock %}

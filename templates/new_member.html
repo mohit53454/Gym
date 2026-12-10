@@ -4,54 +4,54 @@
 {% block heading %}REGISTER MEMBER{% endblock %}
 {% block description %}Add a new member, pick a plan, assign a trainer, and set fee status.{% endblock %}
 {% block content %}
-<section class="panel" style="margin-bottom:20px; background:linear-gradient(135deg, rgba(225,29,72,0.22), rgba(10,10,10,0.98));">
-  <div style="display:grid; gap:6px;">
-    <div style="font-family:'Anton',sans-serif; letter-spacing:0.08em; font-size:1.6rem; color:#fff;">NEW MEMBER</div>
-    <p class="poster-sub" style="margin:0;">One clean form. The member is ready for attendance and payments right after save.</p>
-  </div>
-</section>
-
 <div class="panel">
   <form method="POST">
+    <div class="form-section-title">Personal</div>
     <div class="row">
       <div class="field">
         <label>Full Name</label>
-        <input type="text" name="name" placeholder="Member name" required>
+        <input type="text" name="name" placeholder="e.g. Rahul Sharma" required>
       </div>
       <div class="field">
         <label>Phone Number</label>
-        <input type="tel" name="phone" placeholder="10-digit mobile" required>
+        <input type="tel" name="phone" placeholder="10-digit mobile" required inputmode="numeric">
       </div>
     </div>
-    <div class="field">
-      <label>Plan</label>
-      <select name="plan_name" required>
-        <option value="">Select a plan</option>
-        <option value="Basic (1 month)">Basic (1 month)</option>
-        <option value="Premium (3 months)">Premium (3 months)</option>
-        <option value="Elite (6 months)">Elite (6 months)</option>
-        <option value="Annual">Annual</option>
-      </select>
-    </div>
-    <div class="row">
+    <div class="form-section">
+      <div class="form-section-title">Plan &amp; Trainer</div>
       <div class="field">
-        <label>Start Date</label>
-        <input type="date" name="start_date" required>
-      </div>
-      <div class="field">
-        <label>Trainer</label>
-        <select name="trainer_id">
-          <option value="">No trainer</option>
-          {% for trainer in trainers %}<option value="{{ trainer['id'] }}">{{ trainer['name'] }}</option>{% endfor %}
+        <label>Plan</label>
+        <select name="plan_name" required>
+          <option value="">Select a plan</option>
+          <option value="Basic (1 month)">Basic (1 month)</option>
+          <option value="Premium (3 months)">Premium (3 months)</option>
+          <option value="Elite (6 months)">Elite (6 months)</option>
+          <option value="Annual">Annual</option>
         </select>
       </div>
+      <div class="row">
+        <div class="field">
+          <label>Start Date</label>
+          <input type="date" name="start_date" id="startDate" required>
+        </div>
+        <div class="field">
+          <label>Trainer (optional)</label>
+          <select name="trainer_id">
+            <option value="">No trainer</option>
+            {% for trainer in trainers %}<option value="{{ trainer['id'] }}">{{ trainer['name'] }}</option>{% endfor %}
+          </select>
+        </div>
+      </div>
     </div>
-    <div class="field">
-      <label>Fee Status</label>
-      <select name="fee_status">
-        <option value="paid">Paid</option>
-        <option value="pending">Pending</option>
-      </select>
+    <div class="form-section">
+      <div class="form-section-title">Billing</div>
+      <div class="field">
+        <label>Fee Status</label>
+        <select name="fee_status">
+          <option value="paid">Paid</option>
+          <option value="pending">Pending</option>
+        </select>
+      </div>
     </div>
     <div class="form-actions">
       <button class="btn btn-primary" type="submit"><i class="fa-solid fa-user-plus"></i> Register Member</button>
@@ -59,4 +59,15 @@
     </div>
   </form>
 </div>
+{% endblock %}
+{% block scripts %}
+<script>
+  (function() {
+    var el = document.getElementById('startDate');
+    if (el && !el.value) {
+      var d = new Date();
+      el.value = d.toISOString().slice(0,10);
+    }
+  })();
+</script>
 {% endblock %}

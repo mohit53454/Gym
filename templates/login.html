@@ -3,29 +3,31 @@
 {% block auth_content %}
 <div class="auth-card">
   <div class="auth-brand">
-    <span class="eyebrow" style="background:rgba(255,255,255,0.12); color:#fff;"><i class="fa-solid fa-dumbbell"></i> Admin Access</span>
-    <h1>POWER GYM</h1>
-    <p>Discipline. Progress. Accountability.</p>
+    <div class="logo-mark"><i class="fa-solid fa-dumbbell"></i></div>
+    <h1>POWER <span>GYM</span></h1>
+    <p>Your gym, under control. Leads, members, payments, renewals.</p>
   </div>
-  <div class="panel" style="display:grid; gap:14px;">
+  <div class="panel" style="display:grid; gap:16px;">
     <div>
-      <h2 style="margin:0 0 4px; font-family:'Anton',sans-serif; letter-spacing:0.06em; color:#fecdd3;">Welcome back, coach</h2>
-      <p class="note" style="margin:0;">Sign in to run your gym: leads, members, attendance, payments.</p>
+      <h2 style="margin:0 0 4px; font-size:1.2rem; color:#fff;">Welcome back, coach</h2>
+      <p class="note" style="margin:0;">Sign in to run your gym.</p>
     </div>
-    <p class="note" style="margin:0;">Default admin login: <strong>admin</strong> / <strong>admin123</strong>. Change it after first login.</p>
-    <form method="POST">
+    <div style="padding:12px 14px; border-radius:10px; background:rgba(225,29,72,0.08); border:1px solid rgba(225,29,72,0.2); font-size:0.86rem; color:#fda4af;">
+      <i class="fa-solid fa-circle-info"></i> Demo login: <strong>admin</strong> / <strong>admin123</strong>. Change password after first login.
+    </div>
+    <form method="POST" style="display:grid; gap:14px;">
       <div class="field">
         <label>Username</label>
-        <input type="text" name="username" placeholder="Enter your username" required autocomplete="username">
+        <input type="text" name="username" placeholder="admin" required autocomplete="username">
       </div>
       <div class="field">
         <label>Password</label>
-        <input type="password" name="password" placeholder="Enter your password" required autocomplete="current-password">
+        <input type="password" name="password" placeholder="••••••••" required autocomplete="current-password">
       </div>
-      <div class="form-actions">
-        <button class="btn btn-primary" type="submit"><i class="fa-solid fa-right-to-bracket"></i> Login as Admin</button>
-        <a class="btn btn-ghost" href="/customer/login"><i class="fa-solid fa-mobile-screen"></i> Customer Side</a>
+      <div class="form-actions" style="margin-top:4px;">
+        <button class="btn btn-primary" type="submit" style="flex:1;"><i class="fa-solid fa-right-to-bracket"></i> Login as Admin</button>
       </div>
+      <a class="btn btn-ghost" href="/customer/login" style="width:100%;"><i class="fa-solid fa-mobile-screen"></i> Customer Side</a>
     </form>
   </div>
 </div>

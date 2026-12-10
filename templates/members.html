@@ -8,13 +8,6 @@
 <a class="btn btn-ghost" href="/export/members"><i class="fa-solid fa-file-csv"></i> Export CSV</a>
 {% endblock %}
 {% block content %}
-<section class="panel" style="margin-bottom:20px; background:linear-gradient(135deg, rgba(225,29,72,0.22), rgba(10,10,10,0.98));">
-  <div style="display:grid; gap:6px;">
-    <div style="font-family:'Anton',sans-serif; letter-spacing:0.08em; font-size:1.6rem; color:#fff;">ACTIVE ROSTER</div>
-    <p class="poster-sub" style="margin:0;">See every member and act fast: view, renew, record attendance, or record payment.</p>
-  </div>
-</section>
-
 <div class="panel" style="margin-bottom:16px;">
   <div class="row" style="align-items:end;">
     <div class="field">
@@ -62,6 +55,8 @@
             <span class="badge warning">Tomorrow</span>
           {% elif member['expiry_date'] == today %}
             <span class="badge expired">Today</span>
+          {% elif member['days_left'] is defined and member['days_left'] is not none %}
+            <span class="badge neutral">{{ member['days_left'] }} days</span>
           {% endif %}
         </td>
         <td>{{ member['trainer_name'] or '-' }}</td>
@@ -74,9 +69,9 @@
         </td>
         <td>
           <div class="actions">
-            <a class="btn btn-ghost btn-sm" href="/member/{{ member['id'] }}"><i class="fa-solid fa-eye"></i></a>
-            <a class="btn btn-ghost btn-sm" href="/record_attendance/{{ member['id'] }}"><i class="fa-solid fa-clipboard-check"></i></a>
-            <a class="btn btn-ghost btn-sm" href="/record_payment/{{ member['id'] }}"><i class="fa-solid fa-indian-rupee-sign"></i></a>
+            <a class="btn btn-ghost btn-sm" href="/member/{{ member['id'] }}" title="View profile"><i class="fa-solid fa-eye"></i> <span class="action-label">View</span></a>
+            <a class="btn btn-ghost btn-sm" href="/record_attendance/{{ member['id'] }}" title="Record attendance"><i class="fa-solid fa-clipboard-check"></i> <span class="action-label">Attend</span></a>
+            <a class="btn btn-ghost btn-sm" href="/record_payment/{{ member['id'] }}" title="Record payment"><i class="fa-solid fa-indian-rupee-sign"></i> <span class="action-label">Pay</span></a>
           </div>
         </td>
       </tr>
