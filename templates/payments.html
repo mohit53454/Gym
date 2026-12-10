@@ -1,37 +1,68 @@
 {% extends "base.html" %}
 {% block title %}Payments{% endblock %}
-{% block heading %}Payments Overview{% endblock %}
-{% block description %}Track revenue totals and record new payments for members.{% endblock %}
-{% block actions %}<a class="button" href="/payments">Refresh</a>{% endblock %}
+{% block eyebrow %}Revenue{% endblock %}
+{% block heading %}PAYMENTS{% endblock %}
+{% block description %}Track revenue across today, this week, this month and all time.{% endblock %}
+{% block actions %}
+<a class="btn btn-ghost" href="/export/payments"><i class="fa-solid fa-file-csv"></i> Export</a>
+{% endblock %}
 {% block content %}
-<section class="panel" style="margin-bottom:20px; background:linear-gradient(135deg, rgba(255,106,0,0.22), rgba(10,10,10,0.98));">
-  <div class="poster-headline">Revenue and force</div>
-  <p class="poster-sub">A premium cashflow view built with orange glow, dark surfaces, and hard contrast.</p>
+<section class="panel" style="margin-bottom:20px; background:linear-gradient(135deg, rgba(225,29,72,0.22), rgba(10,10,10,0.98));">
+  <div style="display:grid; gap:6px;">
+    <div style="font-family:'Anton',sans-serif; letter-spacing:0.08em; font-size:1.6rem; color:#fff;">REVENUE AND FORCE</div>
+    <p class="poster-sub" style="margin:0;">A clean cashflow view with strong contrast and clear numbers.</p>
+  </div>
 </section>
-<div class="stats-grid">
-  <div class="card"><strong>Today</strong><div class="stat-number" style="color:#ff8f1f;text-shadow:0 0 16px rgba(255,106,0,0.25);">Rs {{ today_revenue }}</div></div>
-  <div class="card"><strong>This Week</strong><div class="stat-number" style="color:#ff8f1f;text-shadow:0 0 16px rgba(255,106,0,0.25);">Rs {{ week_revenue }}</div></div>
-  <div class="card"><strong>This Month</strong><div class="stat-number" style="color:#ff8f1f;text-shadow:0 0 16px rgba(255,106,0,0.25);">Rs {{ month_revenue }}</div></div>
-  <div class="card"><strong>Total</strong><div class="stat-number" style="color:#ff8f1f;text-shadow:0 0 16px rgba(255,106,0,0.25);">Rs {{ total_revenue }}</div></div>
+
+<div class="stats-grid" style="margin-bottom:18px;">
+  <div class="stat-card">
+    <div class="icon"><i class="fa-solid fa-calendar-day"></i></div>
+    <div class="label">Today</div>
+    <div class="value accent">Rs {{ today_revenue }}</div>
+    <div class="hint">Collected today</div>
+  </div>
+  <div class="stat-card">
+    <div class="icon"><i class="fa-solid fa-calendar-week"></i></div>
+    <div class="label">This Week</div>
+    <div class="value accent">Rs {{ week_revenue }}</div>
+    <div class="hint">Last 7 days</div>
+  </div>
+  <div class="stat-card">
+    <div class="icon"><i class="fa-solid fa-calendar"></i></div>
+    <div class="label">This Month</div>
+    <div class="value accent">Rs {{ month_revenue }}</div>
+    <div class="hint">Current month</div>
+  </div>
+  <div class="stat-card">
+    <div class="icon"><i class="fa-solid fa-vault"></i></div>
+    <div class="label">Total</div>
+    <div class="value accent">Rs {{ total_revenue }}</div>
+    <div class="hint">All time</div>
+  </div>
 </div>
+
 <div class="section panel table-wrap">
   {% if payments %}
-    <table>
-      <thead><tr><th>Date</th><th>Member</th><th>Amount</th><th>Type</th><th>Action</th></tr></thead>
-      <tbody>
-        {% for payment in payments %}
-        <tr>
-          <td>{{ payment['payment_date'] }}</td>
-          <td>{{ payment['name'] }}</td>
-          <td>Rs {{ payment['amount'] }}</td>
-          <td>{{ payment['payment_type'] }}</td>
-          <td><a class="button-small" href="/record_payment/{{ payment['member_id'] }}">New Payment</a></td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+  <table>
+    <thead><tr><th>Date</th><th>Member</th><th>Amount</th><th>Type</th><th>Action</th></tr></thead>
+    <tbody>
+      {% for payment in payments %}
+      <tr>
+        <td>{{ payment['payment_date'] }}</td>
+        <td><strong>{{ payment['name'] }}</strong></td>
+        <td><span class="badge success">Rs {{ payment['amount'] }}</span></td>
+        <td>{{ payment['payment_type'] }}</td>
+        <td><a class="btn btn-ghost btn-sm" href="/record_payment/{{ payment['member_id'] }}"><i class="fa-solid fa-plus"></i> New Payment</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
   {% else %}
-    <p class="note">No payments recorded yet.</p>
+    <div class="empty-state">
+      <div class="icon"><i class="fa-solid fa-indian-rupee-sign"></i></div>
+      <h3>No payments yet</h3>
+      <p>Record the first payment from a member profile to start tracking revenue.</p>
+    </div>
   {% endif %}
 </div>
 {% endblock %}

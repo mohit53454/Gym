@@ -1,19 +1,50 @@
-<h2>Add Lead</h2>
+{% extends "base.html" %}
+{% block title %}Add Lead{% endblock %}
+{% block eyebrow %}Lead Capture{% endblock %}
+{% block heading %}ADD LEAD{% endblock %}
+{% block description %}Capture a prospect, plan interest and expected join date. Follow up before they go cold.{% endblock %}
+{% block content %}
+<section class="panel" style="margin-bottom:20px; background:linear-gradient(135deg, rgba(225,29,72,0.22), rgba(10,10,10,0.98));">
+  <div style="display:grid; gap:6px;">
+    <div style="font-family:'Anton',sans-serif; letter-spacing:0.08em; font-size:1.6rem; color:#fff;">LEAD ENTRY</div>
+    <p class="poster-sub" style="margin:0;">Capture a prospect as a lead and follow up before they join.</p>
+  </div>
+</section>
 
-<form method="POST">
-
-Name:<br>
-<input name="name"><br>
-
-Phone:<br>
-<input name="phone"><br>
-
-Plan:<br>
-<input name="plan"><br>
-
-Joining Date:<br>
-<input type="date" name="join_date"><br><br>
-
-<button type="submit">Save</button>
-
-</form>
+<div class="panel">
+  <form method="POST">
+    <div class="row">
+      <div class="field">
+        <label>Full Name</label>
+        <input type="text" name="name" placeholder="Prospect name" required>
+      </div>
+      <div class="field">
+        <label>Phone Number</label>
+        <input type="tel" name="phone" placeholder="10-digit mobile" required>
+      </div>
+    </div>
+    <div class="field">
+      <label>Plan Interested In</label>
+      <select name="plan" required>
+        <option value="">Select a plan</option>
+        <option value="Basic (1 month)">Basic (1 month)</option>
+        <option value="Premium (3 months)">Premium (3 months)</option>
+        <option value="Elite (6 months)">Elite (6 months)</option>
+        <option value="Annual">Annual</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Expected Join Date</label>
+      <input type="date" name="join_date" required>
+    </div>
+    <div class="field">
+      <label>Notes</label>
+      <textarea name="notes" rows="3" placeholder="Anything useful: source, budget, preferred time..."></textarea>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit"><i class="fa-solid fa-floppy-disk"></i> Save Lead</button>
+      <a class="btn btn-ghost" href="/inquiries"><i class="fa-solid fa-xmark"></i> Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

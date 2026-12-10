@@ -1,18 +1,36 @@
 {% extends "base.html" %}
 {% block title %}Add Trainer{% endblock %}
-{% block heading %}Add Trainer{% endblock %}
-{% block description %}Add a trainer to your gym roster.{% endblock %}
+{% block eyebrow %}Staff{% endblock %}
+{% block heading %}ADD TRAINER{% endblock %}
+{% block description %}Add a coach to your roster and assign them to members.{% endblock %}
 {% block content %}
-<section class="panel" style="margin-bottom:20px; background:linear-gradient(135deg, rgba(255,106,0,0.22), rgba(10,10,10,0.98));">
-  <div class="poster-headline">Coach lineup</div>
-  <p class="poster-sub">Trainers should feel like part of the brand wall, not a simple form entry.</p>
-</section>
-  <div class="panel">
-    <form method="POST">
-      <label>Name<input type="text" name="name" required></label>
-      <label>Phone<input type="tel" name="phone" required></label>
-      <label>Specialty<input type="text" name="specialty" value="General"></label>
-      <div class="form-actions"><button class="button" type="submit">Save Trainer</button><a class="button-ghost" href="/trainers">Cancel</a></div>
-    </form>
+<section class="panel" style="margin-bottom:20px; background:linear-gradient(135deg, rgba(225,29,72,0.22), rgba(10,10,10,0.98));">
+  <div style="display:grid; gap:6px;">
+    <div style="font-family:'Anton',sans-serif; letter-spacing:0.08em; font-size:1.6rem; color:#fff;">COACH LINEUP</div>
+    <p class="poster-sub" style="margin:0;">Trainers are part of the brand. Add them with the same premium feel.</p>
   </div>
+</section>
+
+<div class="panel">
+  <form method="POST">
+    <div class="row">
+      <div class="field">
+        <label>Full Name</label>
+        <input type="text" name="name" placeholder="Trainer name" required>
+      </div>
+      <div class="field">
+        <label>Phone</label>
+        <input type="tel" name="phone" placeholder="10-digit mobile" required>
+      </div>
+    </div>
+    <div class="field">
+      <label>Specialty</label>
+      <input type="text" name="specialty" value="General" placeholder="e.g. Strength, Cardio">
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit"><i class="fa-solid fa-floppy-disk"></i> Save Trainer</button>
+      <a class="btn btn-ghost" href="/trainers"><i class="fa-solid fa-xmark"></i> Cancel</a>
+    </div>
+  </form>
+</div>
 {% endblock %}

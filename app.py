@@ -4,6 +4,7 @@ from functools import wraps
 import re
 from urllib.parse import quote
 import os
+import json
 import sqlite3
 import tempfile
 
@@ -262,6 +263,8 @@ def initialize_database():
             cursor.execute("CREATE TABLE IF NOT EXISTS attendance(id BIGSERIAL PRIMARY KEY,member_id INTEGER NOT NULL,attendance_date TEXT NOT NULL,check_in_time TEXT,check_out_time TEXT)")
             cursor.execute("CREATE TABLE IF NOT EXISTS admin_users(id BIGSERIAL PRIMARY KEY,username TEXT NOT NULL UNIQUE,password_hash TEXT NOT NULL,full_name TEXT NOT NULL,created_date TEXT)")
             cursor.execute("CREATE TABLE IF NOT EXISTS customer_users(id BIGSERIAL PRIMARY KEY,username TEXT NOT NULL UNIQUE,password_hash TEXT NOT NULL,full_name TEXT NOT NULL,status TEXT DEFAULT 'active',created_by_admin_id INTEGER,created_date TEXT)")
+            cursor.execute("CREATE TABLE IF NOT EXISTS audit_log(id BIGSERIAL PRIMARY KEY,actor_id INTEGER,actor_role TEXT,action TEXT NOT NULL,entity_type TEXT,entity_id INTEGER,before_json TEXT,after_json TEXT,ip_address TEXT,created_at TEXT)")
+            cursor.execute("CREATE TABLE IF NOT EXISTS notifications(id BIGSERIAL PRIMARY KEY,user_id INTEGER NOT NULL,user_role TEXT NOT NULL,title TEXT NOT NULL,body TEXT,notification_type TEXT DEFAULT 'info',read_at TEXT,created_at TEXT)")
             cursor.execute("INSERT OR IGNORE INTO admin_users(username, password_hash, full_name, created_date) VALUES(%s, %s, %s, %s)", ("admin", generate_password_hash("admin123"), "Power Gym Admin", datetime.today().strftime("%Y-%m-%d")))
             cursor.execute("SELECT id FROM members WHERE member_code IS NULL OR member_code = ''")
             for row in cursor.fetchall():
@@ -293,6 +296,8 @@ def initialize_database():
             cursor.execute("CREATE TABLE IF NOT EXISTS attendance(id INTEGER PRIMARY KEY AUTOINCREMENT,member_id INTEGER NOT NULL,attendance_date TEXT NOT NULL,check_in_time TEXT,check_out_time TEXT)")
             cursor.execute("CREATE TABLE IF NOT EXISTS admin_users(id INTEGER PRIMARY KEY AUTOINCREMENT,username TEXT NOT NULL UNIQUE,password_hash TEXT NOT NULL,full_name TEXT NOT NULL,created_date TEXT)")
             cursor.execute("CREATE TABLE IF NOT EXISTS customer_users(id INTEGER PRIMARY KEY AUTOINCREMENT,username TEXT NOT NULL UNIQUE,password_hash TEXT NOT NULL,full_name TEXT NOT NULL,status TEXT DEFAULT 'active',created_by_admin_id INTEGER,created_date TEXT)")
+            cursor.execute("CREATE TABLE IF NOT EXISTS audit_log(id INTEGER PRIMARY KEY AUTOINCREMENT,actor_id INTEGER,actor_role TEXT,action TEXT NOT NULL,entity_type TEXT,entity_id INTEGER,before_json TEXT,after_json TEXT,ip_address TEXT,created_at TEXT)")
+            cursor.execute("CREATE TABLE IF NOT EXISTS notifications(id INTEGER PRIMARY KEY AUTOINCREMENT,user_id INTEGER NOT NULL,user_role TEXT NOT NULL,title TEXT NOT NULL,body TEXT,notification_type TEXT DEFAULT 'info',read_at TEXT,created_at TEXT)")
             cursor.execute("INSERT OR IGNORE INTO admin_users(username, password_hash, full_name, created_date) VALUES(?, ?, ?, ?)", ("admin", generate_password_hash("admin123"), "Power Gym Admin", datetime.today().strftime("%Y-%m-%d")))
             cursor.execute("SELECT id FROM members WHERE member_code IS NULL OR member_code = ''")
             for row in cursor.fetchall():
@@ -320,6 +325,22 @@ def login_required(role=None):
             return view(*args, **kwargs)
         return wrapped_view
     return decorator
+
+
+def log_action(action, entity_type=None, entity_id=None, after=None):
+    try:
+        conn = connect_db()
+        cursor = conn.cursor()
+        cursor.execute(
+            "INSERT INTO audit_log(actor_id, actor_role, action, entity_type, entity_id, after_json, ip_address, created_at) VALUES(?, ?, ?, ?, ?, ?, ?, ?)",
+            (session.get("user_id"), session.get("admin_role", "owner"), action, entity_type, entity_id,
+             json.dumps(after) if after is not None else None, request.remote_addr,
+             datetime.now().strftime("%Y-%m-%d %H:%M:%S")),
+        )
+        conn.commit()
+        conn.close()
+    except Exception:
+        pass
 
 
 def create_member(cursor, name, phone, plan_name, start_date, fee_status="paid", trainer_id=None):
@@ -489,6 +510,27 @@ def add_inquiry():
     return render_template("add_inquiry.html")
 
 
+@app.route("/add_lead", methods=["GET", "POST"])
+@login_required("admin")
+def add_lead():
+    if request.method == "POST":
+        name = request.form["name"]
+        phone = request.form["phone"]
+        plan = request.form["plan"]
+        join_date = request.form["join_date"]
+        notes = request.form.get("notes", "")
+        conn = connect_db()
+        cursor = conn.cursor()
+        today = datetime.today().strftime("%Y-%m-%d")
+        cursor.execute("INSERT INTO inquiries(name, phone, plan_interest, expected_join_date, status, created_date, notes) VALUES(?, ?, ?, ?, ?, ?, ?)", (name, phone, plan, join_date, "active", today, notes))
+        conn.commit()
+        new_id = cursor.lastrowid
+        conn.close()
+        log_action("create_lead", entity_type="inquiries", entity_id=new_id, after={"name": name})
+        return redirect("/inquiries")
+    return render_template("add_lead.html")
+
+
 @app.route("/convert_inquiry/<int:id>", methods=["POST"])
 @login_required("admin")
 def convert_inquiry(id):
@@ -500,6 +542,7 @@ def convert_inquiry(id):
         create_member(cursor, inquiry["name"], inquiry["phone"], inquiry["plan_interest"], datetime.today().strftime("%Y-%m-%d"), "paid")
         cursor.execute("UPDATE inquiries SET status='converted' WHERE id=?", (id,))
         conn.commit()
+        log_action("convert_inquiry", entity_type="inquiries", entity_id=id)
     conn.close()
     return redirect("/inquiries")
 
@@ -596,8 +639,10 @@ def renew_member(id):
     cursor = conn.cursor()
     cursor.execute("SELECT * FROM members WHERE id=?", (id,))
     member = cursor.fetchone()
+    if not member:
+        conn.close()
+        return redirect("/members")
     if request.method == "POST" and member:
-        plan_name = request.form["plan_name"]
         new_start_date = request.form["start_date"]
         fee_status = request.form.get("fee_status", "paid")
         plan_duration = PLAN_DURATIONS.get(plan_name, 30)
@@ -766,6 +811,9 @@ def set_renewal(member_id):
     cursor = conn.cursor()
     cursor.execute("SELECT * FROM members WHERE id=?", (member_id,))
     member = cursor.fetchone()
+    if not member:
+        conn.close()
+        return redirect("/members")
     if request.method == "POST" and member:
         cursor.execute("INSERT INTO renewal_reminders(member_id, reminder_date, reminder_type, created_date) VALUES(?, ?, ?, ?)", (member_id, request.form["reminder_date"], request.form.get("reminder_type", "followup"), datetime.today().strftime("%Y-%m-%d")))
         conn.commit()
@@ -872,8 +920,91 @@ def customer_scan():
     return redirect(url_for("customer_portal"))
 
 
+@app.route("/audit_log")
+@login_required("admin")
+def audit_log_view():
+    conn = connect_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM audit_log ORDER BY id DESC LIMIT 200")
+    logs = cursor.fetchall()
+    conn.close()
+    return render_template("audit_log.html", logs=logs, actions=[], entities=[], action_filter='', entity_filter='')
+
+
+@app.route("/notifications")
+@login_required("admin")
+def notifications_view():
+    conn = connect_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM notifications WHERE user_id=? AND user_role='admin' ORDER BY id DESC LIMIT 100", (session.get("user_id"),))
+    notes = cursor.fetchall()
+    cursor.execute("SELECT COUNT(*) FROM notifications WHERE user_id=? AND user_role='admin' AND read_at IS NULL", (session.get("user_id"),))
+    unread = cursor.fetchone()[0]
+    conn.close()
+    return render_template("notifications.html", notifications=notes, unread=unread)
+
+
+@app.route("/notifications/read/<int:notification_id>")
+@login_required("admin")
+def notification_read(notification_id):
+    conn = connect_db()
+    cursor = conn.cursor()
+    cursor.execute("UPDATE notifications SET read_at=? WHERE id=? AND user_id=?", (datetime.now().strftime("%Y-%m-%d %H:%M:%S"), notification_id, session.get("user_id")))
+    conn.commit()
+    conn.close()
+    return redirect(url_for("notifications_view"))
+
+
+@app.route("/notifications/read_all")
+@login_required("admin")
+def notifications_read_all():
+    conn = connect_db()
+    cursor = conn.cursor()
+    cursor.execute("UPDATE notifications SET read_at=? WHERE user_id=? AND user_role='admin' AND read_at IS NULL", (datetime.now().strftime("%Y-%m-%d %H:%M:%S"), session.get("user_id")))
+    conn.commit()
+    conn.close()
+    return redirect(url_for("notifications_view"))
+
+
+@app.route("/export/<entity>")
+@login_required("admin")
+def export_data(entity):
+    import csv
+    import io
+    conn = connect_db()
+    cursor = conn.cursor()
+    if entity == "members":
+        cursor.execute("SELECT m.*, t.name AS trainer_name FROM members m LEFT JOIN trainers t ON m.trainer_id = t.id ORDER BY m.id")
+        rows = cursor.fetchall()
+        columns = ["id", "member_code", "name", "phone", "plan_name", "plan_duration", "start_date", "expiry_date", "fee_status", "trainer_name", "created_date"]
+    elif entity == "inquiries":
+        cursor.execute("SELECT * FROM inquiries ORDER BY id")
+        rows = cursor.fetchall()
+        columns = ["id", "name", "phone", "plan_interest", "expected_join_date", "status", "created_date", "notes"]
+    elif entity == "payments":
+        cursor.execute("SELECT p.*, m.name AS member_name, m.member_code FROM payments p JOIN members m ON p.member_id = m.id ORDER BY p.id")
+        rows = cursor.fetchall()
+        columns = ["id", "member_id", "member_code", "member_name", "amount", "payment_date", "payment_type"]
+    elif entity == "attendance":
+        cursor.execute("SELECT a.*, m.name AS member_name, m.member_code FROM attendance a JOIN members m ON a.member_id = m.id ORDER BY a.id")
+        rows = cursor.fetchall()
+        columns = ["id", "member_id", "member_code", "member_name", "attendance_date", "check_in_time", "check_out_time"]
+    else:
+        conn.close()
+        flash("Unknown export type.", "error")
+        return redirect(url_for("dashboard"))
+    conn.close()
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(columns)
+    for row in rows:
+        writer.writerow([row[c] if c in row.keys() else "" for c in columns])
+    from flask import Response
+    return Response(output.getvalue(), mimetype="text/csv", headers={"Content-Disposition": f"attachment; filename={entity}_export.csv"})
+
+
 initialize_database()
 
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)), debug=False)
+    app.run(host=os.environ.get("HOST", "0.0.0.0"), port=int(os.environ.get("PORT", 5000)), debug=False)

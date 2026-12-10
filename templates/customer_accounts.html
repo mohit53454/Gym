@@ -1,30 +1,45 @@
 {% extends "base.html" %}
 {% block title %}Customer Accounts{% endblock %}
-{% block heading %}Customer Side{% endblock %}
-{% block description %}Admin creates customer login credentials here. Those credentials can open the attendance scanner side.{% endblock %}
-{% block actions %}<a class="button" href="/customer/login">Customer Login Page</a>{% endblock %}
+{% block eyebrow %}Customer Side{% endblock %}
+{% block heading %}CUSTOMER ACCOUNTS{% endblock %}
+{% block description %}Create login credentials so members can open the scanner side.{% endblock %}
+{% block actions %}
+<a class="btn btn-ghost" href="/customer/login"><i class="fa-solid fa-mobile-screen-button"></i> Customer Login</a>
+{% endblock %}
 {% block content %}
 <div class="grid-2">
   <section class="panel">
-    <h3>Create Customer Credential</h3>
+    <div class="section-title"><div><h3>Create Customer Credential</h3><p>New scanner access</p></div></div>
     <form method="POST">
-      <label>Full Name<input type="text" name="full_name" required></label>
-      <label>Username<input type="text" name="username" required></label>
-      <label>Password<input type="password" name="password" required></label>
-      <div class="form-actions"><button class="button" type="submit">Create Access</button></div>
+      <div class="field">
+        <label>Full Name</label>
+        <input type="text" name="full_name" placeholder="Member name" required>
+      </div>
+      <div class="field">
+        <label>Username</label>
+        <input type="text" name="username" placeholder="Choose a username" required>
+      </div>
+      <div class="field">
+        <label>Password</label>
+        <input type="password" name="password" placeholder="Set a password" required>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-primary" type="submit"><i class="fa-solid fa-user-plus"></i> Create Access</button>
+      </div>
     </form>
   </section>
+
   <section class="panel table-wrap">
-    <h3>Existing Customer Accounts</h3>
+    <div class="section-title"><div><h3>Existing Customer Accounts</h3><p>Members with scanner access</p></div></div>
     {% if customers %}
     <table>
       <thead><tr><th>Name</th><th>Username</th><th>Status</th><th>Created</th><th>Admin</th></tr></thead>
       <tbody>
         {% for customer in customers %}
         <tr>
-          <td>{{ customer['full_name'] }}</td>
+          <td><strong>{{ customer['full_name'] }}</strong></td>
           <td>{{ customer['username'] }}</td>
-          <td>{{ customer['status'] }}</td>
+          <td><span class="badge success">{{ customer['status'] }}</span></td>
           <td>{{ customer['created_date'] }}</td>
           <td>{{ customer['admin_name'] or '-' }}</td>
         </tr>
@@ -32,7 +47,7 @@
       </tbody>
     </table>
     {% else %}
-    <p class="note">No customer accounts created yet.</p>
+      <div class="empty-state"><div class="icon"><i class="fa-solid fa-users"></i></div><h3>No accounts yet</h3><p>Create the first customer credential.</p></div>
     {% endif %}
   </section>
 </div>

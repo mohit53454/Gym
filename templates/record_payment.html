@@ -1,19 +1,44 @@
 {% extends "base.html" %}
 {% block title %}Record Payment{% endblock %}
-{% block heading %}Record Payment{% endblock %}
-{% block description %}Log a payment for the member and update revenue totals.{% endblock %}
+{% block eyebrow %}Revenue{% endblock %}
+{% block heading %}RECORD PAYMENT{% endblock %}
+{% block description %}Log a payment for {{ member['name'] }} and update totals.{% endblock %}
 {% block content %}
-<section class="panel" style="margin-bottom:20px; background:linear-gradient(135deg, rgba(255,106,0,0.22), rgba(10,10,10,0.98));">
-  <div class="poster-headline">Payment capture</div>
-  <p class="poster-sub">A high-contrast payment form designed to match the rest of the gym brand system.</p>
-</section>
-  <div class="panel">
-    <form method="POST">
-      <label>Member<input type="text" value="{{ member['name'] }}" disabled></label>
-      <label>Payment Date<input type="date" name="payment_date" value="{{ today }}" required></label>
-      <label>Amount<input type="number" name="amount" min="0" required></label>
-      <label>Payment Type<select name="payment_type"><option value="membership">Membership</option><option value="renewal">Renewal</option><option value="other">Other</option></select></label>
-      <div class="form-actions"><button class="button" type="submit">Save Payment</button><a class="button-ghost" href="/payments">Cancel</a></div>
-    </form>
+<section class="panel" style="margin-bottom:20px; background:linear-gradient(135deg, rgba(225,29,72,0.22), rgba(10,10,10,0.98));">
+  <div style="display:grid; gap:6px;">
+    <div style="font-family:'Anton',sans-serif; letter-spacing:0.08em; font-size:1.6rem; color:#fff;">PAYMENT CAPTURE</div>
+    <p class="poster-sub" style="margin:0;">A clean, high-contrast payment form for fast entry.</p>
   </div>
+</section>
+
+<div class="panel">
+  <form method="POST">
+    <div class="field">
+      <label>Member</label>
+      <input type="text" value="{{ member['name'] }}" disabled>
+    </div>
+    <div class="field">
+      <label>Payment Date</label>
+      <input type="date" name="payment_date" value="{{ today }}" required>
+    </div>
+    <div class="row">
+      <div class="field">
+        <label>Amount (Rs)</label>
+        <input type="number" name="amount" min="0" required placeholder="0">
+      </div>
+      <div class="field">
+        <label>Payment Type</label>
+        <select name="payment_type">
+          <option value="membership">Membership</option>
+          <option value="renewal">Renewal</option>
+          <option value="other">Other</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit"><i class="fa-solid fa-floppy-disk"></i> Save Payment</button>
+      <a class="btn btn-ghost" href="/payments"><i class="fa-solid fa-xmark"></i> Cancel</a>
+    </div>
+  </form>
+</div>
 {% endblock %}

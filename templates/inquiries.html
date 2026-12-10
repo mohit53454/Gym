@@ -1,39 +1,52 @@
 {% extends "base.html" %}
-{% block title %}Inquiries{% endblock %}
-{% block heading %}Leads{% endblock %}
-{% block description %}Track leads and convert them into members quickly.{% endblock %}
-{% block actions %}<a class="button" href="/add_inquiry">Add Inquiry</a>{% endblock %}
+{% block title %}Leads{% endblock %}
+{% block eyebrow %}Lead Pipeline{% endblock %}
+{% block heading %}LEADS{% endblock %}
+{% block description %}Track prospects and convert them into paying members in one click.{% endblock %}
+{% block actions %}
+<a class="btn btn-primary" href="/add_lead"><i class="fa-solid fa-plus"></i> Add Lead</a>
+<a class="btn btn-ghost" href="/add_inquiry"><i class="fa-solid fa-file-pen"></i> Add Inquiry</a>
+<a class="btn btn-ghost" href="/export/inquiries"><i class="fa-solid fa-file-csv"></i> Export</a>
+{% endblock %}
 {% block content %}
-<section class="panel" style="margin-bottom:20px; background:linear-gradient(135deg, rgba(255,106,0,0.22), rgba(10,10,10,0.98));">
-  <div class="poster-headline">Lead control</div>
-  <p class="poster-sub">Every prospect should feel like a high-value lead in the gym pipeline.</p>
-</section>
-  <div class="panel table-wrap">
-    {% if inquiries %}
-      <table>
-        <thead>
-          <tr><th>Name</th><th>Phone</th><th>Plan</th><th>Expected Join</th><th>Status</th><th>Action</th></tr>
-        </thead>
-        <tbody>
-          {% for inquiry in inquiries %}
-          <tr>
-            <td>{{ inquiry['name'] }}</td>
-            <td>{{ inquiry['phone'] }}</td>
-            <td>{{ inquiry['plan_interest'] }}</td>
-            <td>{{ inquiry['expected_join_date'] }}</td>
-            <td>{{ inquiry['status'] }}</td>
-            <td>
-              <form method="POST" action="/convert_inquiry/{{ inquiry['id'] }}">
-                <input type="hidden" name="plan_duration" value="30">
-                <button class="button-small" type="submit">Convert</button>
-              </form>
-            </td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    {% else %}
-      <p class="note">No active inquiries found.</p>
-    {% endif %}
+<section class="panel" style="margin-bottom:20px; background:linear-gradient(135deg, rgba(225,29,72,0.22), rgba(10,10,10,0.98));">
+  <div style="display:grid; gap:6px;">
+    <div style="font-family:'Anton',sans-serif; letter-spacing:0.08em; font-size:1.6rem; color:#fff;">LEAD CONTROL</div>
+    <p class="poster-sub" style="margin:0;">Every prospect should feel like a high-value lead in your gym pipeline.</p>
   </div>
+</section>
+
+<div class="section panel table-wrap">
+  {% if inquiries %}
+  <table>
+    <thead>
+      <tr><th>Name</th><th>Phone</th><th>Plan</th><th>Expected Join</th><th>Status</th><th>Action</th></tr>
+    </thead>
+    <tbody>
+      {% for inquiry in inquiries %}
+      <tr>
+        <td><strong>{{ inquiry['name'] }}</strong></td>
+        <td>{{ inquiry['phone'] }}</td>
+        <td>{{ inquiry['plan_interest'] }}</td>
+        <td>{{ inquiry['expected_join_date'] }}</td>
+        <td><span class="badge info">{{ inquiry['status'] }}</span></td>
+        <td>
+          <form method="POST" action="/convert_inquiry/{{ inquiry['id'] }}" style="display:inline;">
+            <input type="hidden" name="plan_duration" value="30">
+            <button class="btn btn-primary btn-sm" type="submit"><i class="fa-solid fa-user-check"></i> Convert</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+    <div class="empty-state">
+      <div class="icon"><i class="fa-solid fa-user-plus"></i></div>
+      <h3>No active leads</h3>
+      <p>Your pipeline is empty. Add a lead to start converting prospects into members.</p>
+      <a class="btn btn-primary btn-sm" href="/add_lead"><i class="fa-solid fa-plus"></i> Add Lead</a>
+    </div>
+  {% endif %}
+</div>
 {% endblock %}

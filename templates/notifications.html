@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Notifications{% endblock %}
+{% block eyebrow %}Inbox{% endblock %}
+{% block heading %}NOTIFICATIONS{% endblock %}
+{% block description %}Stay on top of alerts, leads and system events.{% endblock %}
+{% block actions %}
+<a class="btn btn-ghost" href="/notifications/read_all"><i class="fa-solid fa-check-double"></i> Mark all read</a>
+{% endblock %}
+{% block content %}
+<div class="section panel table-wrap">
+  {% if notifications %}
+  <table>
+    <thead><tr><th>When</th><th>Type</th><th>Title</th><th>Message</th><th>Status</th><th>Action</th></tr></thead>
+    <tbody>
+      {% for n in notifications %}
+      <tr>
+        <td class="mini">{{ n['created_at'] }}</td>
+        <td><span class="badge info">{{ n['notification_type'] }}</span></td>
+        <td><strong>{{ n['title'] }}</strong></td>
+        <td>{{ n['body'] }}</td>
+        <td>{% if n['read_at'] %}<span class="badge success">Read</span>{% else %}<span class="badge warning">Unread</span>{% endif %}</td>
+        <td>{% if not n['read_at'] %}<a class="btn btn-ghost btn-sm" href="/notifications/read/{{ n['id'] }}"><i class="fa-solid fa-check"></i> Mark read</a>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+    <div class="empty-state"><div class="icon"><i class="fa-solid fa-inbox"></i></div><h3>No notifications</h3><p>You are all caught up.</p></div>
+  {% endif %}
+</div>
+<p class="note">Unread: <strong style="color:#fecdd3;">{{ unread }}</strong></p>
+{% endblock %}

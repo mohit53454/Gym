@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Admin Users{% endblock %}
+{% block heading %}Admin Users{% endblock %}
+{% block description %}Manage staff accounts and roles.{% endblock %}
+{% block content %}
+  <div class="panel" style="margin-bottom:18px;">
+    <form method="POST" action="/admin/users/add">
+      <div class="row">
+        <label>Full Name<input type="text" name="full_name" required></label>
+        <label>Username<input type="text" name="username" required></label>
+      </div>
+      <div class="row">
+        <label>Password<input type="password" name="password" required></label>
+        <label>Role
+          <select name="role">
+            <option value="manager">Manager</option>
+            <option value="staff">Staff</option>
+            <option value="instructor">Instructor</option>
+            <option value="owner">Owner</option>
+          </select>
+        </label>
+      </div>
+      <div class="form-actions"><button class="btn btn-primary" type="submit"><i class="fa-solid fa-user-plus"></i> Add User</button></div>
+    </form>
+  </div>
+  <div class="panel table-wrap">
+    {% if users %}
+      <table>
+        <thead><tr><th>ID</th><th>Name</th><th>Username</th><th>Role</th><th>Created</th></tr></thead>
+        <tbody>
+          {% for u in users %}
+          <tr>
+            <td>{{ u['id'] }}</td>
+            <td>{{ u['full_name'] }}</td>
+            <td>{{ u['username'] }}</td>
+            <td>{{ u['role'] or 'owner' }}</td>
+            <td>{{ u['created_date'] }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% endif %}
+  </div>
+{% endblock %}

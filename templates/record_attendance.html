@@ -1,19 +1,40 @@
 {% extends "base.html" %}
 {% block title %}Record Attendance{% endblock %}
-{% block heading %}Record Attendance{% endblock %}
-{% block description %}Check a member in and record the session time.{% endblock %}
+{% block eyebrow %}Check-in{% endblock %}
+{% block heading %}RECORD ATTENDANCE{% endblock %}
+{% block description %}Check {{ member['name'] }} in and record session time.{% endblock %}
 {% block content %}
-<section class="panel" style="margin-bottom:20px; background:linear-gradient(135deg, rgba(255,106,0,0.22), rgba(10,10,10,0.98));">
-  <div class="poster-headline">Manual check-in</div>
-  <p class="poster-sub">Used when you want to force a quick session record from the admin side.</p>
-</section>
-  <div class="panel">
-    <form method="POST">
-      <label>Member<input type="text" value="{{ member['name'] }}" disabled></label>
-      <label>Date<input type="date" name="attendance_date" value="{{ today }}" required></label>
-      <label>Check-in Time<input type="time" name="check_in_time" required></label>
-      <label>Check-out Time<input type="time" name="check_out_time"></label>
-      <div class="form-actions"><button class="button" type="submit">Save Attendance</button><a class="button-ghost" href="/attendance">Cancel</a></div>
-    </form>
+<section class="panel" style="margin-bottom:20px; background:linear-gradient(135deg, rgba(225,29,72,0.22), rgba(10,10,10,0.98));">
+  <div style="display:grid; gap:6px;">
+    <div style="font-family:'Anton',sans-serif; letter-spacing:0.08em; font-size:1.6rem; color:#fff;">MANUAL CHECK-IN</div>
+    <p class="poster-sub" style="margin:0;">Used when you want to force a quick session record from the admin side.</p>
   </div>
+</section>
+
+<div class="panel">
+  <form method="POST">
+    <div class="field">
+      <label>Member</label>
+      <input type="text" value="{{ member['name'] }}" disabled>
+    </div>
+    <div class="field">
+      <label>Date</label>
+      <input type="date" name="attendance_date" value="{{ today }}" required>
+    </div>
+    <div class="row">
+      <div class="field">
+        <label>Check-in Time</label>
+        <input type="time" name="check_in_time" required>
+      </div>
+      <div class="field">
+        <label>Check-out Time</label>
+        <input type="time" name="check_out_time">
+      </div>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit"><i class="fa-solid fa-floppy-disk"></i> Save Attendance</button>
+      <a class="btn btn-ghost" href="/attendance"><i class="fa-solid fa-xmark"></i> Cancel</a>
+    </div>
+  </form>
+</div>
 {% endblock %}

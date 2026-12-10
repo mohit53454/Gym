@@ -1,25 +1,41 @@
 {% extends "base.html" %}
 {% block title %}Trainers{% endblock %}
-{% block heading %}Trainers{% endblock %}
-{% block description %}Manage your gym staff and assign them to members.{% endblock %}
-{% block actions %}<a class="button" href="/add_trainer">Add Trainer</a>{% endblock %}
+{% block eyebrow %}Staff{% endblock %}
+{% block heading %}TRAINERS{% endblock %}
+{% block description %}Manage your coaching staff and assign them to members.{% endblock %}
+{% block actions %}
+<a class="btn btn-primary" href="/add_trainer"><i class="fa-solid fa-user-plus"></i> Add Trainer</a>
+{% endblock %}
 {% block content %}
-<section class="panel" style="margin-bottom:20px; background:linear-gradient(135deg, rgba(255,106,0,0.22), rgba(10,10,10,0.98));">
-  <div class="poster-headline">Staff lineup</div>
-  <p class="poster-sub">Your coaches belong on the same power-brand stage as the rest of the system.</p>
-</section>
-  <div class="section panel table-wrap">
-    {% if trainers %}
-      <table>
-        <thead><tr><th>Name</th><th>Phone</th><th>Specialty</th></tr></thead>
-        <tbody>
-          {% for trainer in trainers %}
-          <tr><td>{{ trainer['name'] }}</td><td>{{ trainer['phone'] }}</td><td>{{ trainer['specialty'] }}</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    {% else %}
-      <p class="note">No trainers added yet.</p>
-    {% endif %}
+<section class="panel" style="margin-bottom:20px; background:linear-gradient(135deg, rgba(225,29,72,0.22), rgba(10,10,10,0.98));">
+  <div style="display:grid; gap:6px;">
+    <div style="font-family:'Anton',sans-serif; letter-spacing:0.08em; font-size:1.6rem; color:#fff;">STAFF LINEUP</div>
+    <p class="poster-sub" style="margin:0;">Your coaches belong on the same premium stage as the rest of the system.</p>
   </div>
+</section>
+
+<div class="section panel table-wrap">
+  {% if trainers %}
+  <table>
+    <thead><tr><th>Name</th><th>Phone</th><th>Specialty</th><th>Status</th></tr></thead>
+    <tbody>
+      {% for trainer in trainers %}
+      <tr>
+        <td><strong>{{ trainer['name'] }}</strong></td>
+        <td>{{ trainer['phone'] }}</td>
+        <td>{{ trainer['specialty'] or '-' }}</td>
+        <td><span class="badge success">{{ trainer['status']|title }}</span></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+    <div class="empty-state">
+      <div class="icon"><i class="fa-solid fa-person-chalkboard"></i></div>
+      <h3>No trainers yet</h3>
+      <p>Add your first coach to start assigning members.</p>
+      <a class="btn btn-primary btn-sm" href="/add_trainer"><i class="fa-solid fa-plus"></i> Add Trainer</a>
+    </div>
+  {% endif %}
+</div>
 {% endblock %}

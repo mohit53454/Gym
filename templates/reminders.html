@@ -1,57 +1,112 @@
-﻿{% extends "base.html" %}
+{% extends "base.html" %}
 {% block title %}Reminders{% endblock %}
-{% block heading %}Reminders{% endblock %}
+{% block eyebrow %}Renewals{% endblock %}
+{% block heading %}REMINDERS{% endblock %}
 {% block description %}Send today's reminders or schedule follow-ups for members due soon.{% endblock %}
-{% block actions %}<a class="button" href="/members">View Members</a>{% endblock %}
+{% block actions %}
+<a class="btn btn-ghost" href="/members"><i class="fa-solid fa-users"></i> Members</a>
+{% endblock %}
 {% block content %}
-<section class="panel" style="margin-bottom:20px; background:linear-gradient(135deg, rgba(255,106,0,0.22), rgba(10,10,10,0.98));">
-  <div class="poster-headline">Renewal pressure</div>
-  <p class="poster-sub">This screen should feel urgent and premium. It drives renewals with a hard orange warning presence.</p>
+<section class="panel" style="margin-bottom:20px; background:linear-gradient(135deg, rgba(225,29,72,0.22), rgba(10,10,10,0.98));">
+  <div style="display:grid; gap:6px;">
+    <div style="font-family:'Anton',sans-serif; letter-spacing:0.08em; font-size:1.6rem; color:#fff;">RENEWAL PRESSURE</div>
+    <p class="poster-sub" style="margin:0;">Drive renewals with urgency. Every reminder is a chance to keep a member.</p>
+  </div>
 </section>
-  <div class="section panel">
-    <h3>Expiry This Week</h3>
-    <div class="form-actions">
-      <a class="button-small" href="/auto_schedule/expiry_week">Auto-schedule Week</a>
+
+<div class="section panel">
+  <div class="section-title">
+    <div><h3>Expiring This Week</h3><p>Members whose plans end in 7 days</p></div>
+    <a class="btn btn-ghost btn-sm" href="/auto_schedule/expiry_week"><i class="fa-solid fa-wand-magic-sparkles"></i> Auto-schedule</a>
+  </div>
+  {% if expiry_this_week %}
+    {% for member in expiry_this_week %}
+    <div class="card" style="margin-top:12px; border-color:rgba(245,158,11,0.30);">
+      <div style="display:flex; justify-content:space-between; gap:10px; align-items:start; flex-wrap:wrap;">
+        <div>
+          <strong>{{ member['name'] }}</strong>
+          <div class="note">{{ member['plan_name'] }} &middot; Expires {{ member['expiry_date'] }}</div>
+        </div>
+        <div class="actions">
+          <a class="btn btn-ghost btn-sm" href="/whatsapp/{{ member['id'] }}/expiry_week"><i class="fa-brands fa-whatsapp"></i> WhatsApp</a>
+          <a class="btn btn-primary btn-sm" href="/set_renewal/{{ member['id'] }}"><i class="fa-solid fa-bell"></i> Reminder</a>
+        </div>
+      </div>
     </div>
-    {% if expiry_this_week %}
-      {% for member in expiry_this_week %}
-        <div class="card item expiry" style="margin-top:12px;"><strong>{{ member['name'] }}</strong><br><span class="note">{{ member['plan_name'] }} - Expires {{ member['expiry_date'] }}</span><br><a class="button-small" href="/whatsapp/{{ member['id'] }}/expiry_week">WhatsApp</a><a class="button-small" href="/set_renewal/{{ member['id'] }}">Reminder</a></div>
-      {% endfor %}
-    {% else %}
-      <p class="note">No members expiring this week.</p>
-    {% endif %}
+    {% endfor %}
+  {% else %}
+    <div class="empty-state"><div class="icon"><i class="fa-solid fa-calendar-check"></i></div><h3>All clear</h3><p>No members expiring this week.</p></div>
+  {% endif %}
+</div>
+
+<div class="section panel">
+  <div class="section-title">
+    <div><h3>Expiring Tomorrow</h3><p>Last chance to retain</p></div>
+    <a class="btn btn-ghost btn-sm" href="/auto_schedule/expiry_1day"><i class="fa-solid fa-wand-magic-sparkles"></i> Auto-schedule</a>
   </div>
-  <div class="section panel">
-    <h3>Expiry Tomorrow</h3>
-    <div class="form-actions">
-      <a class="button-small" href="/auto_schedule/expiry_1day">Auto-schedule Tomorrow</a>
+  {% if expiry_tomorrow %}
+    {% for member in expiry_tomorrow %}
+    <div class="card" style="margin-top:12px; border-color:rgba(239,68,68,0.30);">
+      <div style="display:flex; justify-content:space-between; gap:10px; align-items:start; flex-wrap:wrap;">
+        <div>
+          <strong>{{ member['name'] }}</strong>
+          <div class="note">{{ member['plan_name'] }} &middot; Expires {{ member['expiry_date'] }}</div>
+        </div>
+        <div class="actions">
+          <a class="btn btn-ghost btn-sm" href="/whatsapp/{{ member['id'] }}/expiry_1day"><i class="fa-brands fa-whatsapp"></i> WhatsApp</a>
+          <a class="btn btn-primary btn-sm" href="/set_renewal/{{ member['id'] }}"><i class="fa-solid fa-bell"></i> Reminder</a>
+        </div>
+      </div>
     </div>
-    {% if expiry_tomorrow %}
-      {% for member in expiry_tomorrow %}
-        <div class="card item expiry" style="margin-top:12px;"><strong>{{ member['name'] }}</strong><br><span class="note">{{ member['plan_name'] }} - Expires {{ member['expiry_date'] }}</span><br><a class="button-small" href="/whatsapp/{{ member['id'] }}/expiry_1day">WhatsApp</a><a class="button-small" href="/set_renewal/{{ member['id'] }}">Reminder</a></div>
-      {% endfor %}
-    {% else %}
-      <p class="note">No members expiring tomorrow.</p>
-    {% endif %}
-  </div>
-  <div class="section panel">
-    <h3>Today's Scheduled Reminders</h3>
-    {% if scheduled_reminders_today %}
-      {% for reminder in scheduled_reminders_today %}
-        <div class="card item" style="margin-top:12px;"><strong>{{ reminder['name'] }}</strong><br><span class="note">{{ reminder['reminder_date'] }} - {{ reminder['reminder_type'] }}</span><br><a class="button-small" href="/whatsapp/{{ reminder['member_id'] }}/{{ reminder['reminder_type'] }}">WhatsApp</a><a class="button-small" href="/mark_reminder_sent/{{ reminder['id'] }}">Mark Sent</a><a class="button-small" href="/delete_reminder/{{ reminder['id'] }}">Delete</a></div>
-      {% endfor %}
-    {% else %}
-      <p class="note">No reminders scheduled for today.</p>
-    {% endif %}
-  </div>
-  <div class="section panel">
-    <h3>Upcoming Scheduled Reminders</h3>
-    {% if scheduled_reminders_future %}
-      {% for reminder in scheduled_reminders_future %}
-        <div class="card item" style="margin-top:12px;"><strong>{{ reminder['name'] }}</strong><br><span class="note">{{ reminder['reminder_date'] }} - {{ reminder['reminder_type'] }}</span><br><a class="button-small" href="/whatsapp/{{ reminder['member_id'] }}/{{ reminder['reminder_type'] }}">WhatsApp</a><a class="button-small" href="/mark_reminder_sent/{{ reminder['id'] }}">Mark Sent</a><a class="button-small" href="/delete_reminder/{{ reminder['id'] }}">Delete</a></div>
-      {% endfor %}
-    {% else %}
-      <p class="note">No upcoming reminders scheduled.</p>
-    {% endif %}
-  </div>
+    {% endfor %}
+  {% else %}
+    <div class="empty-state"><div class="icon"><i class="fa-solid fa-calendar-check"></i></div><h3>No rush</h3><p>No members expiring tomorrow.</p></div>
+  {% endif %}
+</div>
+
+<div class="section panel">
+  <div class="section-title"><div><h3>Today's Scheduled Reminders</h3><p>Follow-ups due now</p></div></div>
+  {% if scheduled_reminders_today %}
+    {% for reminder in scheduled_reminders_today %}
+    <div class="card" style="margin-top:12px;">
+      <div style="display:flex; justify-content:space-between; gap:10px; align-items:start; flex-wrap:wrap;">
+        <div>
+          <strong>{{ reminder['name'] }}</strong>
+          <div class="note">{{ reminder['reminder_date'] }} &middot; {{ reminder['reminder_type'] }}</div>
+        </div>
+        <div class="actions">
+          <a class="btn btn-ghost btn-sm" href="/whatsapp/{{ reminder['member_id'] }}/{{ reminder['reminder_type'] }}"><i class="fa-brands fa-whatsapp"></i></a>
+          <a class="btn btn-ghost btn-sm" href="/mark_reminder_sent/{{ reminder['id'] }}"><i class="fa-solid fa-check"></i> Sent</a>
+          <a class="btn btn-ghost btn-sm" href="/delete_reminder/{{ reminder['id'] }}"><i class="fa-solid fa-trash"></i></a>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  {% else %}
+    <div class="empty-state"><div class="icon"><i class="fa-solid fa-bell"></i></div><h3>Nothing scheduled</h3><p>No reminders for today.</p></div>
+  {% endif %}
+</div>
+
+<div class="section panel">
+  <div class="section-title"><div><h3>Upcoming Scheduled Reminders</h3><p>Planned follow-ups</p></div></div>
+  {% if scheduled_reminders_future %}
+    {% for reminder in scheduled_reminders_future %}
+    <div class="card" style="margin-top:12px;">
+      <div style="display:flex; justify-content:space-between; gap:10px; align-items:start; flex-wrap:wrap;">
+        <div>
+          <strong>{{ reminder['name'] }}</strong>
+          <div class="note">{{ reminder['reminder_date'] }} &middot; {{ reminder['reminder_type'] }}</div>
+        </div>
+        <div class="actions">
+          <a class="btn btn-ghost btn-sm" href="/whatsapp/{{ reminder['member_id'] }}/{{ reminder['reminder_type'] }}"><i class="fa-brands fa-whatsapp"></i></a>
+          <a class="btn btn-ghost btn-sm" href="/mark_reminder_sent/{{ reminder['id'] }}"><i class="fa-solid fa-check"></i> Sent</a>
+          <a class="btn btn-ghost btn-sm" href="/delete_reminder/{{ reminder['id'] }}"><i class="fa-solid fa-trash"></i></a>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  {% else %}
+    <div class="empty-state"><div class="icon"><i class="fa-solid fa-bell"></i></div><h3>No upcoming reminders</h3><p>Schedule one from the lists above.</p></div>
+  {% endif %}
+</div>
 {% endblock %}

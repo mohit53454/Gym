@@ -1,26 +1,59 @@
 {% extends "base.html" %}
 {% block title %}Archive{% endblock %}
-{% block heading %}Archive{% endblock %}
+{% block eyebrow %}History{% endblock %}
+{% block heading %}ARCHIVE{% endblock %}
 {% block description %}Review expired members and converted inquiries.{% endblock %}
 {% block content %}
-<section class="panel" style="margin-bottom:20px; background:linear-gradient(135deg, rgba(255,106,0,0.22), rgba(10,10,10,0.98));">
-  <div class="poster-headline">History vault</div>
-  <p class="poster-sub">Archived records keep the brand tone while holding older members and converted leads.</p>
+<section class="panel" style="margin-bottom:20px; background:linear-gradient(135deg, rgba(225,29,72,0.22), rgba(10,10,10,0.98));">
+  <div style="display:grid; gap:6px;">
+    <div style="font-family:'Anton',sans-serif; letter-spacing:0.08em; font-size:1.6rem; color:#fff;">HISTORY VAULT</div>
+    <p class="poster-sub" style="margin:0;">Archived records keep the brand tone while holding older members and converted leads.</p>
+  </div>
 </section>
-  <div class="section panel">
-    <h3>Expired Members</h3>
-    {% if expired_members %}
-      <div class="table-wrap"><table><thead><tr><th>Name</th><th>Phone</th><th>Plan</th><th>Expiry</th></tr></thead><tbody>{% for member in expired_members %}<tr><td>{{ member['name'] }}</td><td>{{ member['phone'] }}</td><td>{{ member['plan_name'] }}</td><td>{{ member['expiry_date'] }}</td></tr>{% endfor %}</tbody></table></div>
-    {% else %}
-      <p class="note">No expired members in archive.</p>
-    {% endif %}
+
+<div class="section panel">
+  <div class="section-title"><div><h3>Expired Members</h3><p>Past members who need re-engagement</p></div></div>
+  {% if expired_members %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Name</th><th>Phone</th><th>Plan</th><th>Expiry</th></tr></thead>
+      <tbody>
+        {% for member in expired_members %}
+        <tr>
+          <td><strong>{{ member['name'] }}</strong></td>
+          <td>{{ member['phone'] }}</td>
+          <td>{{ member['plan_name'] }}</td>
+          <td><span class="badge expired">{{ member['expiry_date'] }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
   </div>
-  <div class="section panel">
-    <h3>Converted Inquiries</h3>
-    {% if converted_inquiries %}
-      <div class="table-wrap"><table><thead><tr><th>Name</th><th>Phone</th><th>Plan</th><th>Created</th></tr></thead><tbody>{% for inquiry in converted_inquiries %}<tr><td>{{ inquiry['name'] }}</td><td>{{ inquiry['phone'] }}</td><td>{{ inquiry['plan_interest'] }}</td><td>{{ inquiry['created_date'] }}</td></tr>{% endfor %}</tbody></table></div>
-    {% else %}
-      <p class="note">No converted inquiries yet.</p>
-    {% endif %}
+  {% else %}
+    <div class="empty-state"><div class="icon"><i class="fa-solid fa-box-archive"></i></div><h3>No expired members</h3><p>Nothing archived yet.</p></div>
+  {% endif %}
+</div>
+
+<div class="section panel">
+  <div class="section-title"><div><h3>Converted Inquiries</h3><p>Leads that became members</p></div></div>
+  {% if converted_inquiries %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Name</th><th>Phone</th><th>Plan</th><th>Created</th></tr></thead>
+      <tbody>
+        {% for inquiry in converted_inquiries %}
+        <tr>
+          <td><strong>{{ inquiry['name'] }}</strong></td>
+          <td>{{ inquiry['phone'] }}</td>
+          <td>{{ inquiry['plan_interest'] }}</td>
+          <td>{{ inquiry['created_date'] }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
   </div>
+  {% else %}
+    <div class="empty-state"><div class="icon"><i class="fa-solid fa-user-check"></i></div><h3>No conversions yet</h3><p>Converted leads will appear here.</p></div>
+  {% endif %}
+</div>
 {% endblock %}

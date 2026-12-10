@@ -1,62 +1,107 @@
-<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="UTF-8">
-  <title>Members</title>
-  <style>
-    body { font-family: Arial, sans-serif; margin: 20px; background: #f4f7fb; }
-    .page-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
-    .page-header h1 { margin: 0; }
-    .button { padding: 10px 14px; background: #007bff; color: white; text-decoration: none; border-radius: 8px; }
-    table { width: 100%; border-collapse: collapse; margin-top: 20px; background: white; border-radius: 12px; overflow: hidden; }
-    th, td { padding: 14px; border-bottom: 1px solid #dde4eb; }
-    th { background: #28a745; color: white; text-align: left; }
-    tr:last-child td { border-bottom: none; }
-  </style>
-</head>
-<body>
-  <div class="page-header">
-    <h1>Active Members</h1>
-    <div>
-      <a class="button" href="/new_member">Register New Member</a>
-      <a class="button" href="/">Dashboard</a>
+{% extends "base.html" %}
+{% block title %}Members{% endblock %}
+{% block eyebrow %}Active Roster{% endblock %}
+{% block heading %}MEMBERS{% endblock %}
+{% block description %}Every active member, plan, trainer and fee status. Search, act, export.{% endblock %}
+{% block actions %}
+<a class="btn btn-primary" href="/new_member"><i class="fa-solid fa-user-plus"></i> Register Member</a>
+<a class="btn btn-ghost" href="/export/members"><i class="fa-solid fa-file-csv"></i> Export CSV</a>
+{% endblock %}
+{% block content %}
+<section class="panel" style="margin-bottom:20px; background:linear-gradient(135deg, rgba(225,29,72,0.22), rgba(10,10,10,0.98));">
+  <div style="display:grid; gap:6px;">
+    <div style="font-family:'Anton',sans-serif; letter-spacing:0.08em; font-size:1.6rem; color:#fff;">ACTIVE ROSTER</div>
+    <p class="poster-sub" style="margin:0;">See every member and act fast: view, renew, record attendance, or record payment.</p>
+  </div>
+</section>
+
+<div class="panel" style="margin-bottom:16px;">
+  <div class="row" style="align-items:end;">
+    <div class="field">
+      <label>Search members</label>
+      <input type="text" id="memberSearch" placeholder="Name, phone, code, plan..." oninput="filterMembers()">
+    </div>
+    <div class="field">
+      <label>Fee status</label>
+      <select id="feeFilter" onchange="filterMembers()">
+        <option value="">All</option>
+        <option value="paid">Paid</option>
+        <option value="pending">Pending</option>
+      </select>
     </div>
   </div>
+</div>
 
+<div class="section panel table-wrap">
   {% if members %}
-  <table>
+  <table id="membersTable">
     <thead>
       <tr>
         <th>Name</th>
+        <th>Code</th>
         <th>Phone</th>
         <th>Plan</th>
-        <th>Start Date</th>
-        <th>Expiry Date</th>
+        <th>Start</th>
+        <th>Expiry</th>
         <th>Trainer</th>
         <th>Fee</th>
-        <th>Action</th>
+        <th>Actions</th>
       </tr>
     </thead>
     <tbody>
       {% for member in members %}
-      <tr>
-        <td>{{ member['name'] }}</td>
+      <tr data-name="{{ member['name']|lower }}" data-phone="{{ member['phone'] }}" data-code="{{ member['member_code']|lower }}" data-plan="{{ member['plan_name']|lower }}" data-fee="{{ member['fee_status'] }}">
+        <td><strong>{{ member['name'] }}</strong></td>
+        <td><span class="badge info">{{ member['member_code'] }}</span></td>
         <td>{{ member['phone'] }}</td>
         <td>{{ member['plan_name'] }}</td>
         <td>{{ member['start_date'] }}</td>
-        <td>{{ member['expiry_date'] }}</td>
-        <td>{{ member['trainer_id'] or '-' }}</td>
-        <td>{{ member['fee_status'] }}</td>
         <td>
-          <a href="/member/{{ member['id'] }}">View</a>
-          <a href="/record_attendance/{{ member['id'] }}">Attendance</a>
+          {{ member['expiry_date'] }}
+          {% if member['expiry_date'] == tomorrow %}
+            <span class="badge warning">Tomorrow</span>
+          {% elif member['expiry_date'] == today %}
+            <span class="badge expired">Today</span>
+          {% endif %}
+        </td>
+        <td>{{ member['trainer_name'] or '-' }}</td>
+        <td>
+          {% if member['fee_status'] == 'paid' %}
+            <span class="badge success">Paid</span>
+          {% else %}
+            <span class="badge warning">Pending</span>
+          {% endif %}
+        </td>
+        <td>
+          <div class="actions">
+            <a class="btn btn-ghost btn-sm" href="/member/{{ member['id'] }}"><i class="fa-solid fa-eye"></i></a>
+            <a class="btn btn-ghost btn-sm" href="/record_attendance/{{ member['id'] }}"><i class="fa-solid fa-clipboard-check"></i></a>
+            <a class="btn btn-ghost btn-sm" href="/record_payment/{{ member['id'] }}"><i class="fa-solid fa-indian-rupee-sign"></i></a>
+          </div>
         </td>
       </tr>
       {% endfor %}
     </tbody>
   </table>
   {% else %}
-    <p>No active members yet.</p>
+    <div class="empty-state">
+      <div class="icon"><i class="fa-solid fa-users"></i></div>
+      <h3>No active members yet</h3>
+      <p>Register your first member to start tracking plans, fees and attendance.</p>
+      <a class="btn btn-primary btn-sm" href="/new_member"><i class="fa-solid fa-user-plus"></i> Register Member</a>
+    </div>
   {% endif %}
-</body>
-</html>
+</div>
+<script>
+function filterMembers() {
+  const q = (document.getElementById('memberSearch').value || '').toLowerCase().trim();
+  const fee = document.getElementById('feeFilter').value;
+  document.querySelectorAll('#membersTable tbody tr').forEach(row => {
+    const hay = (row.dataset.name + ' ' + row.dataset.phone + ' ' + row.dataset.code + ' ' + row.dataset.plan);
+    const okQ = !q || hay.indexOf(q) !== -1;
+    const okF = !fee || row.dataset.fee === fee;
+    row.style.display = (okQ && okF) ? '' : 'none';
+  });
+}
+</script>
+{% endblock %}

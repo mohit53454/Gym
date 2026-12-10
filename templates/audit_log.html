@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Audit Log{% endblock %}
+{% block eyebrow %}Security{% endblock %}
+{% block heading %}AUDIT LOG{% endblock %}
+{% block description %}Review who did what, when, and from where.{% endblock %}
+{% block content %}
+<section class="panel" style="margin-bottom:18px;">
+  <form method="GET" action="/audit_log" class="row" style="align-items:end;">
+    <div class="field">
+      <label>Action</label>
+      <select name="action">
+        <option value="">All</option>
+        {% for a in actions %}<option value="{{ a }}" {% if a == action_filter %}selected{% endif %}>{{ a }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label>Entity</label>
+      <select name="entity">
+        <option value="">All</option>
+        {% for e in entities %}<option value="{{ e }}" {% if e == entity_filter %}selected{% endif %}>{{ e }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="form-actions" style="margin-top:0;">
+      <button class="btn btn-primary btn-sm" type="submit"><i class="fa-solid fa-filter"></i> Filter</button>
+      <a class="btn btn-ghost btn-sm" href="/audit_log"><i class="fa-solid fa-rotate"></i> Reset</a>
+    </div>
+  </form>
+</section>
+
+<div class="section panel table-wrap">
+  {% if logs %}
+  <table>
+    <thead><tr><th>When</th><th>Actor</th><th>Role</th><th>Action</th><th>Entity</th><th>ID</th><th>IP</th></tr></thead>
+    <tbody>
+      {% for log in logs %}
+      <tr>
+        <td class="mini">{{ log['created_at'] }}</td>
+        <td>{{ log['actor_id'] }}</td>
+        <td><span class="badge info">{{ log['actor_role'] }}</span></td>
+        <td><strong>{{ log['action'] }}</strong></td>
+        <td>{{ log['entity_type'] or '-' }}</td>
+        <td>{{ log['entity_id'] or '-' }}</td>
+        <td class="mini">{{ log['ip_address'] or '-' }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+    <div class="empty-state"><div class="icon"><i class="fa-solid fa-shield-halved"></i></div><h3>No audit entries yet</h3><p>Actions will be logged here as you use the system.</p></div>
+  {% endif %}
+</div>
+{% endblock %}
