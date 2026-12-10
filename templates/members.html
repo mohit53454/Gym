@@ -43,6 +43,7 @@
       <select name="show">
         <option value="active" {% if show=='active' %}selected{% endif %}>Active</option>
         <option value="expired" {% if show=='expired' %}selected{% endif %}>Expired</option>
+        <option value="inactive" {% if show=='inactive' %}selected{% endif %}>Inactive</option>
         <option value="all" {% if show=='all' %}selected{% endif %}>All</option>
       </select>
     </div>
@@ -99,6 +100,11 @@
             <a class="btn btn-ghost btn-sm" href="/record_attendance/{{ member['id'] }}" title="Record attendance"><i class="fa-solid fa-clipboard-check"></i> <span class="action-label">Attend</span></a>
             <a class="btn btn-ghost btn-sm" href="/record_payment/{{ member['id'] }}" title="Record payment"><i class="fa-solid fa-indian-rupee-sign"></i> <span class="action-label">Pay</span></a>
             <a class="btn btn-ghost btn-sm" href="/renew_member/{{ member['id'] }}" title="Renew"><i class="fa-solid fa-rotate"></i> <span class="action-label">Renew</span></a>
+            {% if member['status'] == 'inactive' %}
+            <a class="btn btn-ghost btn-sm" href="/activate_member/{{ member['id'] }}" title="Activate"><i class="fa-solid fa-user-check"></i></a>
+            {% else %}
+            <a class="btn btn-ghost btn-sm" href="/deactivate_member/{{ member['id'] }}" title="Deactivate" onclick="return confirm('Deactivate this member?');"><i class="fa-solid fa-user-xmark"></i></a>
+            {% endif %}
           </div>
         </td>
       </tr>

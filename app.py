@@ -52,6 +52,37 @@ PLAN_DURATIONS = {
 
 
 PRIMARY_DB = os.path.join(tempfile.gettempdir(), "power_gym.db")
+
+# Simple in-memory login rate limiter
+LOGIN_ATTEMPTS = {}
+LOGIN_LOCKOUT_SECONDS = 300
+LOGIN_MAX_ATTEMPTS = 5
+
+def _login_key():
+    return request.remote_addr or "unknown"
+
+def is_login_locked():
+    info = LOGIN_ATTEMPTS.get(_login_key())
+    if not info:
+        return False
+    if info.get("count", 0) >= LOGIN_MAX_ATTEMPTS:
+        if datetime.now().timestamp() - info.get("first", 0) < LOGIN_LOCKOUT_SECONDS:
+            return True
+        # reset after lockout window
+        LOGIN_ATTEMPTS.pop(_login_key(), None)
+    return False
+
+def record_login_failure():
+    key = _login_key()
+    info = LOGIN_ATTEMPTS.get(key)
+    now = datetime.now().timestamp()
+    if not info or (now - info.get("first", 0)) > LOGIN_LOCKOUT_SECONDS:
+        LOGIN_ATTEMPTS[key] = {"count": 1, "first": now}
+    else:
+        info["count"] = info.get("count", 0) + 1
+
+def clear_login_failures():
+    LOGIN_ATTEMPTS.pop(_login_key(), None)
 FALLBACK_DB = os.path.join(tempfile.gettempdir(), "power_gym_fallback.db")
 DATABASE_URL = os.environ.get("DATABASE_URL") or os.environ.get("SUPABASE_DB_URL")
 USE_POSTGRES = bool(DATABASE_URL)
@@ -271,6 +302,8 @@ def initialize_database():
                 cursor.execute("ALTER TABLE members ADD COLUMN notes TEXT")
             if not column_exists(cursor, "members", "fee_amount"):
                 cursor.execute("ALTER TABLE members ADD COLUMN fee_amount INTEGER DEFAULT 0")
+            if not column_exists(cursor, "members", "status"):
+                cursor.execute("ALTER TABLE members ADD COLUMN status TEXT DEFAULT 'active'")
             if not column_exists(cursor, "admin_users", "admin_role"):
                 cursor.execute("ALTER TABLE admin_users ADD COLUMN admin_role TEXT DEFAULT 'owner'")
             cursor.execute("CREATE TABLE IF NOT EXISTS payments(id BIGSERIAL PRIMARY KEY,member_id INTEGER NOT NULL,amount INTEGER NOT NULL,payment_date TEXT NOT NULL,payment_type TEXT DEFAULT 'monthly')")
@@ -321,6 +354,8 @@ def initialize_database():
                 cursor.execute("ALTER TABLE members ADD COLUMN notes TEXT")
             if not column_exists(cursor, "members", "fee_amount"):
                 cursor.execute("ALTER TABLE members ADD COLUMN fee_amount INTEGER DEFAULT 0")
+            if not column_exists(cursor, "members", "status"):
+                cursor.execute("ALTER TABLE members ADD COLUMN status TEXT DEFAULT 'active'")
             if not column_exists(cursor, "admin_users", "admin_role"):
                 cursor.execute("ALTER TABLE admin_users ADD COLUMN admin_role TEXT DEFAULT 'owner'")
             cursor.execute("CREATE TABLE IF NOT EXISTS payments(id INTEGER PRIMARY KEY AUTOINCREMENT,member_id INTEGER NOT NULL,amount INTEGER NOT NULL,payment_date TEXT NOT NULL,payment_type TEXT DEFAULT 'monthly')")
@@ -481,6 +516,9 @@ def login():
     if session.get("role") == "customer":
         return redirect(url_for("customer_portal"))
     if request.method == "POST":
+        if is_login_locked():
+            flash("Too many failed attempts. Try again in a few minutes.", "error")
+            return render_template("login.html")
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
         conn = connect_db()
@@ -489,6 +527,7 @@ def login():
         admin = cursor.fetchone()
         conn.close()
         if admin and check_password_hash(admin["password_hash"], password):
+            clear_login_failures()
             session.clear()
             session["user_id"] = admin["id"]
             session["role"] = "admin"
@@ -498,6 +537,7 @@ def login():
                 session["admin_role"] = "owner"
             flash("Admin login successful.", "success")
             return redirect(url_for("dashboard"))
+        record_login_failure()
         flash("Invalid admin username or password.", "error")
     return render_template("login.html")
 
@@ -814,11 +854,13 @@ def members():
     sql = "SELECT m.*, t.name AS trainer_name FROM members m LEFT JOIN trainers t ON m.trainer_id = t.id WHERE 1=1"
     params = []
     if show == "active":
-        sql += " AND m.expiry_date >= ?"
+        sql += " AND m.expiry_date >= ? AND COALESCE(m.status,'active')='active'"
         params.append(today)
     elif show == "expired":
         sql += " AND m.expiry_date < ?"
         params.append(today)
+    elif show == "inactive":
+        sql += " AND COALESCE(m.status,'active')='inactive'"
     if q:
         sql += " AND (m.name LIKE ? OR m.phone LIKE ? OR m.member_code LIKE ?)"
         like = f"%{q}%"
@@ -1000,6 +1042,32 @@ def member_notes(id):
     log_action("update_member_notes", entity_type="members", entity_id=id)
     flash("Notes saved.", "success")
     return redirect(f"/member/{id}")
+
+
+@app.route("/deactivate_member/<int:id>")
+@login_required("admin")
+def deactivate_member(id):
+    conn = connect_db()
+    cursor = conn.cursor()
+    cursor.execute("UPDATE members SET status='inactive' WHERE id=?", (id,))
+    conn.commit()
+    conn.close()
+    log_action("deactivate_member", entity_type="members", entity_id=id)
+    flash("Member deactivated.", "info")
+    return redirect("/members")
+
+
+@app.route("/activate_member/<int:id>")
+@login_required("admin")
+def activate_member(id):
+    conn = connect_db()
+    cursor = conn.cursor()
+    cursor.execute("UPDATE members SET status='active' WHERE id=?", (id,))
+    conn.commit()
+    conn.close()
+    log_action("activate_member", entity_type="members", entity_id=id)
+    flash("Member activated.", "success")
+    return redirect("/members")
 
 
 @app.route("/renew_member/<int:id>", methods=["GET", "POST"])
