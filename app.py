@@ -53,6 +53,8 @@ PLAN_DURATIONS = {
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 PRIMARY_DB = os.environ.get("GYM_DB_PATH") or os.path.join("/tmp", "power_gym.db")
+SQLITE_MEMORY_MODE = False
+SQLITE_MEMORY_CONN = None
 
 # Simple in-memory login rate limiter
 LOGIN_ATTEMPTS = {}
@@ -255,8 +257,14 @@ def connect_db(path=None):
         connection = psycopg2.connect(DATABASE_URL)
         connection.autocommit = False
         return PostgresConnectionWrapper(connection)
+    global SQLITE_MEMORY_CONN
+    if SQLITE_MEMORY_MODE:
+        if SQLITE_MEMORY_CONN is None:
+            SQLITE_MEMORY_CONN = sqlite3.connect(":memory:", check_same_thread=False)
+            SQLITE_MEMORY_CONN.row_factory = sqlite3.Row
+        return SQLITE_MEMORY_CONN
     target = path or database_path()
-    conn = sqlite3.connect(target)
+    conn = sqlite3.connect(target, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     return conn
 
@@ -305,12 +313,12 @@ def initialize_database():
                 cursor.execute("ALTER TABLE members ADD COLUMN fee_amount INTEGER DEFAULT 0")
             if not column_exists(cursor, "members", "status"):
                 cursor.execute("ALTER TABLE members ADD COLUMN status TEXT DEFAULT 'active'")
-            if not column_exists(cursor, "admin_users", "admin_role"):
-                cursor.execute("ALTER TABLE admin_users ADD COLUMN admin_role TEXT DEFAULT 'owner'")
             cursor.execute("CREATE TABLE IF NOT EXISTS payments(id BIGSERIAL PRIMARY KEY,member_id INTEGER NOT NULL,amount INTEGER NOT NULL,payment_date TEXT NOT NULL,payment_type TEXT DEFAULT 'monthly')")
             cursor.execute("CREATE TABLE IF NOT EXISTS renewal_reminders(id BIGSERIAL PRIMARY KEY,member_id INTEGER NOT NULL,reminder_date TEXT,message_sent INTEGER DEFAULT 0,reminder_type TEXT,created_date TEXT)")
             cursor.execute("CREATE TABLE IF NOT EXISTS attendance(id BIGSERIAL PRIMARY KEY,member_id INTEGER NOT NULL,attendance_date TEXT NOT NULL,check_in_time TEXT,check_out_time TEXT)")
             cursor.execute("CREATE TABLE IF NOT EXISTS admin_users(id BIGSERIAL PRIMARY KEY,username TEXT NOT NULL UNIQUE,password_hash TEXT NOT NULL,full_name TEXT NOT NULL,created_date TEXT)")
+            if not column_exists(cursor, "admin_users", "admin_role"):
+                cursor.execute("ALTER TABLE admin_users ADD COLUMN admin_role TEXT DEFAULT 'owner'")
             cursor.execute("CREATE TABLE IF NOT EXISTS customer_users(id BIGSERIAL PRIMARY KEY,username TEXT NOT NULL UNIQUE,password_hash TEXT NOT NULL,full_name TEXT NOT NULL,status TEXT DEFAULT 'active',created_by_admin_id INTEGER,created_date TEXT)")
             if not column_exists(cursor, "customer_users", "member_id"):
                 cursor.execute("ALTER TABLE customer_users ADD COLUMN member_id INTEGER")
@@ -369,12 +377,12 @@ def initialize_database():
                 cursor.execute("ALTER TABLE members ADD COLUMN fee_amount INTEGER DEFAULT 0")
             if not column_exists(cursor, "members", "status"):
                 cursor.execute("ALTER TABLE members ADD COLUMN status TEXT DEFAULT 'active'")
-            if not column_exists(cursor, "admin_users", "admin_role"):
-                cursor.execute("ALTER TABLE admin_users ADD COLUMN admin_role TEXT DEFAULT 'owner'")
             cursor.execute("CREATE TABLE IF NOT EXISTS payments(id INTEGER PRIMARY KEY AUTOINCREMENT,member_id INTEGER NOT NULL,amount INTEGER NOT NULL,payment_date TEXT NOT NULL,payment_type TEXT DEFAULT 'monthly')")
             cursor.execute("CREATE TABLE IF NOT EXISTS renewal_reminders(id INTEGER PRIMARY KEY AUTOINCREMENT,member_id INTEGER NOT NULL,reminder_date TEXT,message_sent INTEGER DEFAULT 0,reminder_type TEXT,created_date TEXT)")
             cursor.execute("CREATE TABLE IF NOT EXISTS attendance(id INTEGER PRIMARY KEY AUTOINCREMENT,member_id INTEGER NOT NULL,attendance_date TEXT NOT NULL,check_in_time TEXT,check_out_time TEXT)")
             cursor.execute("CREATE TABLE IF NOT EXISTS admin_users(id INTEGER PRIMARY KEY AUTOINCREMENT,username TEXT NOT NULL UNIQUE,password_hash TEXT NOT NULL,full_name TEXT NOT NULL,created_date TEXT)")
+            if not column_exists(cursor, "admin_users", "admin_role"):
+                cursor.execute("ALTER TABLE admin_users ADD COLUMN admin_role TEXT DEFAULT 'owner'")
             cursor.execute("CREATE TABLE IF NOT EXISTS customer_users(id INTEGER PRIMARY KEY AUTOINCREMENT,username TEXT NOT NULL UNIQUE,password_hash TEXT NOT NULL,full_name TEXT NOT NULL,status TEXT DEFAULT 'active',created_by_admin_id INTEGER,created_date TEXT)")
             if not column_exists(cursor, "customer_users", "member_id"):
                 cursor.execute("ALTER TABLE customer_users ADD COLUMN member_id INTEGER")
