@@ -408,10 +408,27 @@
       .page-header .actions { width: 100%; }
       .page-header .actions .btn { flex: 1; }
     }
+    /* Cursor-following glow texture */
+    .cursor-glow {
+      position: fixed;
+      top: 0; left: 0;
+      width: 420px; height: 420px;
+      margin-left: -210px; margin-top: -210px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(225,29,72,0.18) 0%, rgba(225,29,72,0.06) 35%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+      mix-blend-mode: screen;
+      will-change: transform;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .cursor-glow { display: none; }
+    }
   </style>
   {% block extra_head %}{% endblock %}
 </head>
 <body>
+  <div class="cursor-glow" id="cursorGlow" aria-hidden="true"></div>
   <a class="skip-link" href="#main-content">Skip to content</a>
   {% if current_role %}
   <aside class="sidebar" id="sidebar">
@@ -502,5 +519,18 @@
     }
   </script>
   {% block scripts %}{% endblock %}
+  <script>
+    (function(){
+      var g = document.getElementById('cursorGlow');
+      if (!g) return;
+      var mx = window.innerWidth/2, my = window.innerHeight/2;
+      document.addEventListener('mousemove', function(e){ mx = e.clientX; my = e.clientY; });
+      function tick(){
+        g.style.transform = 'translate(' + mx + 'px,' + my + 'px)';
+        requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    })();
+  </script>
 </body>
 </html>
