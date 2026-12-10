@@ -16,19 +16,47 @@
         <input type="tel" name="phone" placeholder="10-digit mobile" required>
       </div>
     </div>
-    <div class="field">
-      <label>Plan Interested In</label>
-      <select name="plan" required>
-        <option value="">Select a plan</option>
-        <option value="Basic (1 month)">Basic (1 month)</option>
-        <option value="Premium (3 months)">Premium (3 months)</option>
-        <option value="Elite (6 months)">Elite (6 months)</option>
-        <option value="Annual">Annual</option>
-      </select>
+    <div class="row">
+      <div class="field">
+        <label>Plan Interested In</label>
+        <select name="plan" required>
+          <option value="">Select a plan</option>
+          <option value="Basic (1 month)">Basic (1 month)</option>
+          <option value="Premium (3 months)">Premium (3 months)</option>
+          <option value="Elite (6 months)">Elite (6 months)</option>
+          <option value="Annual">Annual</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Priority</label>
+        <select name="priority">
+          <option value="low">Low</option>
+          <option value="normal" selected>Normal</option>
+          <option value="high">High</option>
+          <option value="urgent">Urgent</option>
+        </select>
+      </div>
+    </div>
+    <div class="row">
+      <div class="field">
+        <label>Expected Join Date</label>
+        <input type="date" name="join_date" id="joinDate" required>
+      </div>
+      <div class="field">
+        <label>Follow-up Date</label>
+        <input type="date" name="follow_up_date">
+      </div>
     </div>
     <div class="field">
-      <label>Expected Join Date</label>
-      <input type="date" name="join_date" id="joinDate" required>
+      <label>Source</label>
+      <select name="source">
+        <option value="walk-in">Walk-in</option>
+        <option value="whatsapp">WhatsApp</option>
+        <option value="instagram">Instagram</option>
+        <option value="referral">Referral</option>
+        <option value="website">Website</option>
+        <option value="other">Other</option>
+      </select>
     </div>
     <div class="field">
       <label>Notes</label>

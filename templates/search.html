@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Search{% endblock %}
+{% block eyebrow %}Global Search{% endblock %}
+{% block heading %}SEARCH{% endblock %}
+{% block description %}Results for "{{ q }}".{% endblock %}
+{% block content %}
+{% if not q %}
+<div class="empty-state"><div class="icon"><i class="fa-solid fa-magnifying-glass"></i></div><h3>Start typing</h3><p>Use the search box to find members, leads or trainers.</p></div>
+{% else %}
+<div class="grid-2">
+  <section class="panel">
+    <div class="section-title"><h3>Members ({{ members|length }})</h3></div>
+    {% if members %}
+    <div class="table-wrap"><table><thead><tr><th>Name</th><th>Code</th><th>Phone</th><th>Plan</th><th></th></tr></thead><tbody>
+      {% for m in members %}<tr><td><strong>{{ m['name'] }}</strong></td><td>{{ m['member_code'] }}</td><td>{{ m['phone'] }}</td><td>{{ m['plan_name'] }}</td><td><a class="btn btn-ghost btn-sm" href="/member/{{ m['id'] }}">View</a></td></tr>{% endfor %}
+    </tbody></table></div>
+    {% else %}<p class="muted">No members found.</p>{% endif %}
+  </section>
+  <section class="panel">
+    <div class="section-title"><h3>Leads ({{ inquiries|length }})</h3></div>
+    {% if inquiries %}
+    <div class="table-wrap"><table><thead><tr><th>Name</th><th>Phone</th><th>Plan</th><th>Status</th><th></th></tr></thead><tbody>
+      {% for i in inquiries %}<tr><td><strong>{{ i['name'] }}</strong></td><td>{{ i['phone'] }}</td><td>{{ i['plan_interest'] }}</td><td>{{ i['status'] }}</td><td><a class="btn btn-ghost btn-sm" href="/lead/{{ i['id'] }}">View</a></td></tr>{% endfor %}
+    </tbody></table></div>
+    {% else %}<p class="muted">No leads found.</p>{% endif %}
+  </section>
+</div>
+<div class="section panel">
+  <div class="section-title"><h3>Trainers ({{ trainers|length }})</h3></div>
+  {% if trainers %}
+  <div class="table-wrap"><table><thead><tr><th>Name</th><th>Phone</th><th>Specialty</th><th>Status</th></tr></thead><tbody>
+    {% for t in trainers %}<tr><td><strong>{{ t['name'] }}</strong></td><td>{{ t['phone'] }}</td><td>{{ t['specialty'] }}</td><td>{{ t['status'] }}</td></tr>{% endfor %}
+  </tbody></table></div>
+  {% else %}<p class="muted">No trainers found.</p>{% endif %}
+</div>
+{% endif %}
+{% endblock %}

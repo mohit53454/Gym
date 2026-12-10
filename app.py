@@ -255,6 +255,15 @@ def initialize_database():
             cursor = conn.cursor()
             cursor.execute("CREATE TABLE IF NOT EXISTS trainers(id BIGSERIAL PRIMARY KEY,name TEXT NOT NULL,phone TEXT NOT NULL,specialty TEXT,status TEXT DEFAULT 'active',created_date TEXT)")
             cursor.execute("CREATE TABLE IF NOT EXISTS inquiries(id BIGSERIAL PRIMARY KEY,name TEXT NOT NULL,phone TEXT NOT NULL,plan_interest TEXT NOT NULL,expected_join_date TEXT,status TEXT DEFAULT 'active',created_date TEXT,notes TEXT)")
+            for _col, _ddl in (
+                ("follow_up_date", "TEXT"),
+                ("priority", "TEXT DEFAULT 'normal'"),
+                ("last_contacted", "TEXT"),
+                ("source", "TEXT DEFAULT 'walk-in'"),
+            ):
+                if not column_exists(cursor, "inquiries", _col):
+                    cursor.execute(f"ALTER TABLE inquiries ADD COLUMN {_col} {_ddl}")
+            cursor.execute("CREATE TABLE IF NOT EXISTS lead_activities(id BIGSERIAL PRIMARY KEY,inquiry_id INTEGER NOT NULL,activity_type TEXT NOT NULL,note TEXT,actor_id INTEGER,created_at TEXT)")
             cursor.execute("CREATE TABLE IF NOT EXISTS members(id BIGSERIAL PRIMARY KEY,name TEXT NOT NULL,phone TEXT NOT NULL,plan_duration INTEGER,plan_name TEXT,start_date TEXT NOT NULL,expiry_date TEXT NOT NULL,fee_status TEXT DEFAULT 'paid',created_date TEXT,trainer_id INTEGER)")
             if not column_exists(cursor, "members", "member_code"):
                 cursor.execute("ALTER TABLE members ADD COLUMN member_code TEXT")
@@ -288,6 +297,15 @@ def initialize_database():
             cursor = conn.cursor()
             cursor.execute("CREATE TABLE IF NOT EXISTS trainers(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,phone TEXT NOT NULL,specialty TEXT,status TEXT DEFAULT 'active',created_date TEXT)")
             cursor.execute("CREATE TABLE IF NOT EXISTS inquiries(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,phone TEXT NOT NULL,plan_interest TEXT NOT NULL,expected_join_date TEXT,status TEXT DEFAULT 'active',created_date TEXT,notes TEXT)")
+            for _col, _ddl in (
+                ("follow_up_date", "TEXT"),
+                ("priority", "TEXT DEFAULT 'normal'"),
+                ("last_contacted", "TEXT"),
+                ("source", "TEXT DEFAULT 'walk-in'"),
+            ):
+                if not column_exists(cursor, "inquiries", _col):
+                    cursor.execute(f"ALTER TABLE inquiries ADD COLUMN {_col} {_ddl}")
+            cursor.execute("CREATE TABLE IF NOT EXISTS lead_activities(id INTEGER PRIMARY KEY AUTOINCREMENT,inquiry_id INTEGER NOT NULL,activity_type TEXT NOT NULL,note TEXT,actor_id INTEGER,created_at TEXT)")
             cursor.execute("CREATE TABLE IF NOT EXISTS members(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,phone TEXT NOT NULL,plan_duration INTEGER,plan_name TEXT,start_date TEXT NOT NULL,expiry_date TEXT NOT NULL,fee_status TEXT DEFAULT 'paid',created_date TEXT,trainer_id INTEGER)")
             if not column_exists(cursor, "members", "member_code"):
                 cursor.execute("ALTER TABLE members ADD COLUMN member_code TEXT")
@@ -365,6 +383,11 @@ def get_current_user():
     user = cursor.fetchone()
     conn.close()
     return user
+
+
+def valid_phone(phone):
+    digits = "".join(c for c in (phone or "") if c.isdigit())
+    return 7 <= len(digits) <= 15
 
 
 def build_whatsapp_link(phone, text):
@@ -449,6 +472,25 @@ def logout():
     session.clear()
     return redirect(url_for("login"))
 
+@app.route("/search")
+@login_required("admin")
+def global_search():
+    q = request.args.get("q", "").strip()
+    members = inquiries = trainers = []
+    if q:
+        conn = connect_db()
+        cursor = conn.cursor()
+        like = f"%{q}%"
+        cursor.execute("SELECT id, member_code, name, phone, plan_name, expiry_date, fee_status FROM members WHERE name LIKE ? OR phone LIKE ? OR member_code LIKE ? ORDER BY name LIMIT 25", (like, like, like))
+        members = cursor.fetchall()
+        cursor.execute("SELECT id, name, phone, plan_interest, status, expected_join_date, priority FROM inquiries WHERE name LIKE ? OR phone LIKE ? OR plan_interest LIKE ? OR notes LIKE ? ORDER BY id DESC LIMIT 25", (like, like, like, like))
+        inquiries = cursor.fetchall()
+        cursor.execute("SELECT id, name, phone, specialty, status FROM trainers WHERE name LIKE ? OR phone LIKE ? OR specialty LIKE ? ORDER BY name LIMIT 25", (like, like, like))
+        trainers = cursor.fetchall()
+        conn.close()
+    return render_template("search.html", q=q, members=members, inquiries=inquiries, trainers=trainers)
+
+
 @app.route("/dashboard")
 @login_required("admin")
 def dashboard():
@@ -488,10 +530,26 @@ def dashboard():
 def inquiries():
     conn = connect_db()
     cursor = conn.cursor()
-    cursor.execute("SELECT * FROM inquiries WHERE status='active' ORDER BY expected_join_date ASC")
+    q = request.args.get("q", "").strip()
+    status = request.args.get("status", "active").strip()
+    priority = request.args.get("priority", "").strip()
+    sql = "SELECT * FROM inquiries WHERE 1=1"
+    params = []
+    if status and status != "all":
+        sql += " AND status = ?"
+        params.append(status)
+    if priority:
+        sql += " AND priority = ?"
+        params.append(priority)
+    if q:
+        sql += " AND (name LIKE ? OR phone LIKE ? OR plan_interest LIKE ? OR notes LIKE ?)"
+        like = f"%{q}%"
+        params += [like, like, like, like]
+    sql += " ORDER BY COALESCE(follow_up_date, expected_join_date) ASC, id DESC"
+    cursor.execute(sql, tuple(params))
     all_inquiries = cursor.fetchall()
     conn.close()
-    return render_template("inquiries.html", inquiries=all_inquiries)
+    return render_template("inquiries.html", inquiries=all_inquiries, q=q, status=status, priority=priority)
 
 
 @app.route("/add_inquiry", methods=["GET", "POST"])
@@ -505,6 +563,9 @@ def add_inquiry():
         join_date = request.form.get("join_date", "").strip()
         if not name or not phone or not plan or not join_date:
             flash("Please fill all required fields.", "error")
+            return render_template("add_inquiry.html")
+        if not valid_phone(phone):
+            flash("Please enter a valid phone number.", "error")
             return render_template("add_inquiry.html")
         conn = connect_db()
         cursor = conn.cursor()
@@ -528,19 +589,120 @@ def add_lead():
         plan = request.form.get("plan", "").strip()
         join_date = request.form.get("join_date", "").strip()
         notes = request.form.get("notes", "").strip()
+        priority = request.form.get("priority", "normal").strip() or "normal"
+        follow_up_date = request.form.get("follow_up_date", "").strip() or None
+        source = request.form.get("source", "walk-in").strip() or "walk-in"
         if not name or not phone or not plan or not join_date:
             flash("Please fill all required fields.", "error")
+            return render_template("add_lead.html")
+        if not valid_phone(phone):
+            flash("Please enter a valid phone number.", "error")
             return render_template("add_lead.html")
         conn = connect_db()
         cursor = conn.cursor()
         today = datetime.today().strftime("%Y-%m-%d")
-        cursor.execute("INSERT INTO inquiries(name, phone, plan_interest, expected_join_date, status, created_date, notes) VALUES(?, ?, ?, ?, ?, ?, ?)", (name, phone, plan, join_date, "active", today, notes))
+        cursor.execute("INSERT INTO inquiries(name, phone, plan_interest, expected_join_date, status, created_date, notes, priority, follow_up_date, source) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (name, phone, plan, join_date, "active", today, notes, priority, follow_up_date, source))
         conn.commit()
         new_id = cursor.lastrowid
+        # activity log
+        cursor.execute("INSERT INTO lead_activities(inquiry_id, activity_type, note, actor_id, created_at) VALUES(?, ?, ?, ?, ?)", (new_id, "created", "Lead created", session.get("user_id"), datetime.now().strftime("%Y-%m-%d %H:%M:%S")))
+        conn.commit()
         conn.close()
-        log_action("create_lead", entity_type="inquiries", entity_id=new_id, after={"name": name})
+        log_action("create_lead", entity_type="inquiries", entity_id=new_id, after={"name": name, "priority": priority})
         return redirect("/inquiries")
     return render_template("add_lead.html")
+
+
+@app.route("/lead/<int:id>")
+@login_required("admin")
+def lead_detail(id):
+    conn = connect_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM inquiries WHERE id=?", (id,))
+    lead = cursor.fetchone()
+    if not lead:
+        conn.close()
+        return redirect("/inquiries")
+    cursor.execute("SELECT * FROM lead_activities WHERE inquiry_id=? ORDER BY id DESC", (id,))
+    activities = cursor.fetchall()
+    conn.close()
+    return render_template("lead_detail.html", lead=lead, activities=activities)
+
+
+@app.route("/lead/<int:id>/status", methods=["POST"])
+@login_required("admin")
+def lead_status(id):
+    new_status = request.form.get("status", "").strip()
+    allowed = {"active", "contacted", "qualified", "converted", "lost", "closed"}
+    if new_status not in allowed:
+        flash("Invalid status.", "error")
+        return redirect(f"/lead/{id}")
+    conn = connect_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM inquiries WHERE id=?", (id,))
+    lead = cursor.fetchone()
+    if not lead:
+        conn.close()
+        return redirect("/inquiries")
+    cursor.execute("UPDATE inquiries SET status=? WHERE id=?", (new_status, id))
+    if new_status in ("converted",):
+        # auto-create member if not already
+        pass
+    cursor.execute("INSERT INTO lead_activities(inquiry_id, activity_type, note, actor_id, created_at) VALUES(?, ?, ?, ?, ?)", (id, "status", f"Status changed to {new_status}", session.get("user_id"), datetime.now().strftime("%Y-%m-%d %H:%M:%S")))
+    conn.commit()
+    conn.close()
+    log_action("lead_status", entity_type="inquiries", entity_id=id, after={"status": new_status})
+    flash("Lead status updated.", "success")
+    return redirect(f"/lead/{id}")
+
+
+@app.route("/lead/<int:id>/note", methods=["POST"])
+@login_required("admin")
+def lead_note(id):
+    note = request.form.get("note", "").strip()
+    if not note:
+        flash("Note cannot be empty.", "error")
+        return redirect(f"/lead/{id}")
+    conn = connect_db()
+    cursor = conn.cursor()
+    cursor.execute("INSERT INTO lead_activities(inquiry_id, activity_type, note, actor_id, created_at) VALUES(?, ?, ?, ?, ?)", (id, "note", note, session.get("user_id"), datetime.now().strftime("%Y-%m-%d %H:%M:%S")))
+    cursor.execute("UPDATE inquiries SET last_contacted=? WHERE id=?", (datetime.now().strftime("%Y-%m-%d %H:%M:%S"), id))
+    conn.commit()
+    conn.close()
+    flash("Note added.", "success")
+    return redirect(f"/lead/{id}")
+
+
+@app.route("/lead/<int:id>/followup", methods=["POST"])
+@login_required("admin")
+def lead_followup(id):
+    follow_up_date = request.form.get("follow_up_date", "").strip() or None
+    conn = connect_db()
+    cursor = conn.cursor()
+    cursor.execute("UPDATE inquiries SET follow_up_date=? WHERE id=?", (follow_up_date, id))
+    cursor.execute("INSERT INTO lead_activities(inquiry_id, activity_type, note, actor_id, created_at) VALUES(?, ?, ?, ?, ?)", (id, "followup", f"Follow-up set to {follow_up_date or 'cleared'}", session.get("user_id"), datetime.now().strftime("%Y-%m-%d %H:%M:%S")))
+    conn.commit()
+    conn.close()
+    flash("Follow-up date updated.", "success")
+    return redirect(f"/lead/{id}")
+
+
+@app.route("/lead/<int:id>/convert", methods=["POST"])
+@login_required("admin")
+def lead_convert(id):
+    conn = connect_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM inquiries WHERE id=?", (id,))
+    inquiry = cursor.fetchone()
+    if inquiry:
+        create_member(cursor, inquiry["name"], inquiry["phone"], inquiry["plan_interest"], datetime.today().strftime("%Y-%m-%d"), "paid")
+        cursor.execute("UPDATE inquiries SET status='converted' WHERE id=?", (id,))
+        cursor.execute("INSERT INTO lead_activities(inquiry_id, activity_type, note, actor_id, created_at) VALUES(?, ?, ?, ?, ?)", (id, "converted", "Converted to member", session.get("user_id"), datetime.now().strftime("%Y-%m-%d %H:%M:%S")))
+        conn.commit()
+        log_action("convert_inquiry", entity_type="inquiries", entity_id=id)
+        flash("Lead converted to member.", "success")
+    conn.close()
+    return redirect(f"/lead/{id}")
 
 
 @app.route("/convert_inquiry/<int:id>", methods=["POST"])
@@ -566,10 +728,44 @@ def members():
     cursor = conn.cursor()
     today = datetime.today().strftime("%Y-%m-%d")
     tomorrow = (datetime.today() + timedelta(days=1)).strftime("%Y-%m-%d")
-    cursor.execute("SELECT m.*, t.name AS trainer_name FROM members m LEFT JOIN trainers t ON m.trainer_id = t.id WHERE m.expiry_date >= ? ORDER BY m.expiry_date ASC, m.name ASC", (today,))
-    active_members = cursor.fetchall()
+    q = request.args.get("q", "").strip()
+    plan = request.args.get("plan", "").strip()
+    fee = request.args.get("fee", "").strip()
+    window = request.args.get("window", "").strip()
+    show = request.args.get("show", "active").strip()  # active | expired | all
+    sql = "SELECT m.*, t.name AS trainer_name FROM members m LEFT JOIN trainers t ON m.trainer_id = t.id WHERE 1=1"
+    params = []
+    if show == "active":
+        sql += " AND m.expiry_date >= ?"
+        params.append(today)
+    elif show == "expired":
+        sql += " AND m.expiry_date < ?"
+        params.append(today)
+    if q:
+        sql += " AND (m.name LIKE ? OR m.phone LIKE ? OR m.member_code LIKE ?)"
+        like = f"%{q}%"
+        params += [like, like, like]
+    if plan:
+        sql += " AND m.plan_name = ?"
+        params.append(plan)
+    if fee:
+        sql += " AND m.fee_status = ?"
+        params.append(fee)
+    if window == "7":
+        nxt = (datetime.today() + timedelta(days=7)).strftime("%Y-%m-%d")
+        sql += " AND m.expiry_date BETWEEN ? AND ?"
+        params += [today, nxt]
+    elif window == "30":
+        nxt = (datetime.today() + timedelta(days=30)).strftime("%Y-%m-%d")
+        sql += " AND m.expiry_date BETWEEN ? AND ?"
+        params += [today, nxt]
+    sql += " ORDER BY m.expiry_date ASC, m.name ASC"
+    cursor.execute(sql, tuple(params))
+    member_rows = cursor.fetchall()
+    cursor.execute("SELECT DISTINCT plan_name FROM members WHERE plan_name IS NOT NULL ORDER BY plan_name")
+    plans = [r[0] for r in cursor.fetchall() if r[0]]
     conn.close()
-    return render_template("members.html", members=active_members, today=today, tomorrow=tomorrow)
+    return render_template("members.html", members=member_rows, today=today, tomorrow=tomorrow, q=q, plan=plan, fee=fee, window=window, show=show, plans=plans)
 
 
 @app.route("/archive")
@@ -607,11 +803,16 @@ def add_trainer():
         if not name or not phone:
             flash("Please fill name and phone.", "error")
             return render_template("add_trainer.html")
+        if not valid_phone(phone):
+            flash("Please enter a valid phone number.", "error")
+            return render_template("add_trainer.html")
         conn = connect_db()
         cursor = conn.cursor()
         cursor.execute("INSERT INTO trainers(name, phone, specialty, status, created_date) VALUES(?, ?, ?, ?, ?)", (name, phone, specialty, "active", datetime.today().strftime("%Y-%m-%d")))
+        new_tid = cursor.lastrowid
         conn.commit()
         conn.close()
+        log_action("create_trainer", entity_type="trainers", entity_id=new_tid, after={"name": name})
         return redirect("/trainers")
     return render_template("add_trainer.html")
 
@@ -626,6 +827,20 @@ def new_member():
         start_date = request.form.get("start_date", "").strip()
         if not name or not phone or not plan_name or not start_date:
             flash("Please fill all required fields.", "error")
+            conn = connect_db()
+            cursor = conn.cursor()
+            cursor.execute("SELECT id, name FROM trainers WHERE status='active' ORDER BY name")
+            trainers = cursor.fetchall()
+            conn.close()
+            return render_template("new_member.html", trainers=trainers)
+        if not valid_phone(phone):
+            flash("Please enter a valid phone number.", "error")
+            conn = connect_db()
+            cursor = conn.cursor()
+            cursor.execute("SELECT id, name FROM trainers WHERE status='active' ORDER BY name")
+            trainers = cursor.fetchall()
+            conn.close()
+            return render_template("new_member.html", trainers=trainers)
             # still load trainers for the form
             conn = connect_db()
             cursor = conn.cursor()
@@ -635,9 +850,10 @@ def new_member():
             return render_template("new_member.html", trainers=trainers)
         conn = connect_db()
         cursor = conn.cursor()
-        create_member(cursor, name, phone, plan_name, start_date, request.form.get("fee_status", "paid"), request.form.get("trainer_id") or None)
+        mid = create_member(cursor, name, phone, plan_name, start_date, request.form.get("fee_status", "paid"), request.form.get("trainer_id") or None)
         conn.commit()
         conn.close()
+        log_action("create_member", entity_type="members", entity_id=mid, after={"name": name, "plan": plan_name})
         return redirect("/members")
     conn = connect_db()
     cursor = conn.cursor()
@@ -688,6 +904,7 @@ def renew_member(id):
         cursor.execute("UPDATE members SET plan_name=?, plan_duration=?, start_date=?, expiry_date=?, fee_status=? WHERE id=?", (plan_name, plan_duration, new_start_date, new_expiry_date, fee_status, id))
         conn.commit()
         conn.close()
+        log_action("renew_member", entity_type="members", entity_id=id, after={"plan": plan_name, "expiry": new_expiry_date})
         return redirect(f"/member/{id}")
     conn.close()
     return render_template("renew_member.html", member=member)
@@ -732,6 +949,7 @@ def record_attendance(member_id):
             cursor.execute("INSERT INTO attendance(member_id, attendance_date, check_in_time, check_out_time) VALUES(?, ?, ?, ?)", (member_id, attendance_date, check_in_time, check_out_time or None))
         conn.commit()
         conn.close()
+        log_action("record_attendance", entity_type="attendance", entity_id=member_id, after={"date": attendance_date})
         return redirect("/attendance")
     conn.close()
     return render_template("record_attendance.html", member=member, today=datetime.today().strftime("%Y-%m-%d"))
@@ -795,10 +1013,12 @@ def record_payment(member_id):
             flash("Amount must be a number.", "error")
             return redirect(f"/record_payment/{member_id}")
         cursor.execute("INSERT INTO payments(member_id, amount, payment_date, payment_type) VALUES(?, ?, ?, ?)", (member_id, amount_int, payment_date, payment_type))
+        new_pid = cursor.lastrowid
         if amount_int > 0:
             cursor.execute("UPDATE members SET fee_status='paid' WHERE id=?", (member_id,))
         conn.commit()
         conn.close()
+        log_action("record_payment", entity_type="payments", entity_id=new_pid, after={"member_id": member_id, "amount": amount_int})
         return redirect("/payments")
     conn.close()
     return render_template("record_payment.html", member=member, today=datetime.today().strftime("%Y-%m-%d"))
@@ -924,7 +1144,9 @@ def customer_accounts():
         elif full_name and username and password:
             try:
                 cursor.execute("INSERT INTO customer_users(username, password_hash, full_name, status, created_by_admin_id, created_date) VALUES(?, ?, ?, 'active', ?, ?)", (username, generate_password_hash(password), full_name, session.get("user_id"), datetime.today().strftime("%Y-%m-%d")))
+                new_uid = cursor.lastrowid
                 conn.commit()
+                log_action("create_customer_account", entity_type="customer_users", entity_id=new_uid, after={"username": username})
                 flash("Customer account created successfully.", "success")
             except DB_INTEGRITY_ERRORS:
                 flash("That customer username already exists.", "error")
@@ -1045,6 +1267,19 @@ def notifications_read_all():
     conn.commit()
     conn.close()
     return redirect(url_for("notifications_view"))
+
+
+@app.route("/receipt/<int:payment_id>")
+@login_required("admin")
+def receipt(payment_id):
+    conn = connect_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT p.*, m.name AS member_name, m.member_code, m.phone, m.plan_name FROM payments p JOIN members m ON p.member_id = m.id WHERE p.id=?", (payment_id,))
+    payment = cursor.fetchone()
+    conn.close()
+    if not payment:
+        return redirect("/payments")
+    return render_template("receipt.html", payment=payment)
 
 
 @app.route("/export/<entity>")

@@ -9,32 +9,69 @@
 <a class="btn btn-ghost" href="/export/inquiries"><i class="fa-solid fa-file-csv"></i> Export</a>
 {% endblock %}
 {% block content %}
-<div class="panel" style="margin-bottom:16px;">
-  <div class="field">
-    <label>Search leads</label>
-    <input type="text" id="leadSearch" placeholder="Name, phone, plan..." oninput="filterLeads()">
+<form method="GET" class="panel" style="margin-bottom:16px;">
+  <div class="row">
+    <div class="field">
+      <label>Search</label>
+      <input type="text" name="q" value="{{ q or '' }}" placeholder="Name, phone, plan, notes...">
+    </div>
+    <div class="field">
+      <label>Status</label>
+      <select name="status">
+        <option value="all" {% if status=='all' %}selected{% endif %}>All</option>
+        <option value="active" {% if status=='active' %}selected{% endif %}>Active</option>
+        <option value="contacted" {% if status=='contacted' %}selected{% endif %}>Contacted</option>
+        <option value="qualified" {% if status=='qualified' %}selected{% endif %}>Qualified</option>
+        <option value="converted" {% if status=='converted' %}selected{% endif %}>Converted</option>
+        <option value="lost" {% if status=='lost' %}selected{% endif %}>Lost</option>
+        <option value="closed" {% if status=='closed' %}selected{% endif %}>Closed</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Priority</label>
+      <select name="priority">
+        <option value="">All</option>
+        <option value="urgent" {% if priority=='urgent' %}selected{% endif %}>Urgent</option>
+        <option value="high" {% if priority=='high' %}selected{% endif %}>High</option>
+        <option value="normal" {% if priority=='normal' %}selected{% endif %}>Normal</option>
+        <option value="low" {% if priority=='low' %}selected{% endif %}>Low</option>
+      </select>
+    </div>
   </div>
-</div>
+  <div class="form-actions">
+    <button class="btn btn-primary btn-sm" type="submit"><i class="fa-solid fa-filter"></i> Apply</button>
+    <a class="btn btn-ghost btn-sm" href="/inquiries"><i class="fa-solid fa-rotate-left"></i> Reset</a>
+  </div>
+</form>
 
 <div class="section panel table-wrap">
   {% if inquiries %}
-  <table id="inquiriesTable">
+  <table>
     <thead>
-      <tr><th>Name</th><th>Phone</th><th>Plan</th><th>Expected Join</th><th>Status</th><th>Action</th></tr>
+      <tr><th>Name</th><th>Phone</th><th>Plan</th><th>Expected Join</th><th>Follow-up</th><th>Priority</th><th>Status</th><th>Action</th></tr>
     </thead>
     <tbody>
       {% for inquiry in inquiries %}
-      <tr data-name="{{ inquiry['name']|lower }}" data-phone="{{ inquiry['phone'] }}" data-plan="{{ inquiry['plan_interest']|lower }}">
-        <td><strong>{{ inquiry['name'] }}</strong></td>
+      <tr>
+        <td><a href="/lead/{{ inquiry['id'] }}"><strong>{{ inquiry['name'] }}</strong></a></td>
         <td>{{ inquiry['phone'] }}</td>
         <td>{{ inquiry['plan_interest'] }}</td>
         <td>{{ inquiry['expected_join_date'] }}</td>
-        <td><span class="badge info">{{ inquiry['status'] }}</span></td>
+        <td>{{ inquiry['follow_up_date'] or '—' }}</td>
         <td>
-          <form method="POST" action="/convert_inquiry/{{ inquiry['id'] }}" style="display:inline;">
-            <input type="hidden" name="plan_duration" value="30">
+          {% if inquiry['priority']=='urgent' %}<span class="badge danger">Urgent</span>
+          {% elif inquiry['priority']=='high' %}<span class="badge warning">High</span>
+          {% elif inquiry['priority']=='low' %}<span class="badge neutral">Low</span>
+          {% else %}<span class="badge neutral">Normal</span>{% endif %}
+        </td>
+        <td><span class="badge info">{{ inquiry['status'] }}</span></td>
+        <td class="actions">
+          <a class="btn btn-ghost btn-sm" href="/lead/{{ inquiry['id'] }}"><i class="fa-solid fa-eye"></i></a>
+          {% if inquiry['status'] not in ('converted','closed','lost') %}
+          <form method="POST" action="/lead/{{ inquiry['id'] }}/convert" style="display:inline;">
             <button class="btn btn-primary btn-sm" type="submit"><i class="fa-solid fa-user-check"></i> Convert</button>
           </form>
+          {% endif %}
         </td>
       </tr>
       {% endfor %}
@@ -43,21 +80,10 @@
   {% else %}
     <div class="empty-state">
       <div class="icon"><i class="fa-solid fa-user-plus"></i></div>
-      <h3>No active leads</h3>
-      <p>Your pipeline is empty. Add a lead to start converting prospects into members.</p>
+      <h3>No leads found</h3>
+      <p>Try changing filters or add a new lead.</p>
       <a class="btn btn-primary btn-sm" href="/add_lead"><i class="fa-solid fa-plus"></i> Add Lead</a>
     </div>
   {% endif %}
 </div>
-{% endblock %}
-{% block scripts %}
-<script>
-  function filterLeads() {
-    const q = (document.getElementById('leadSearch').value || '').toLowerCase().trim();
-    document.querySelectorAll('#inquiriesTable tbody tr').forEach(row => {
-      const hay = (row.dataset.name + ' ' + row.dataset.phone + ' ' + row.dataset.plan);
-      row.style.display = (!q || hay.indexOf(q) !== -1) ? '' : 'none';
-    });
-  }
-</script>
 {% endblock %}

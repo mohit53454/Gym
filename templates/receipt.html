@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Receipt #{{ payment['id'] }}{% endblock %}
+{% block eyebrow %}Payment Receipt{% endblock %}
+{% block heading %}RECEIPT{% endblock %}
+{% block description %}Payment confirmation for {{ payment['member_name'] }}.{% endblock %}
+{% block actions %}
+<button class="btn btn-primary" onclick="window.print()"><i class="fa-solid fa-print"></i> Print</button>
+<a class="btn btn-ghost" href="/payments"><i class="fa-solid fa-arrow-left"></i> Back</a>
+{% endblock %}
+{% block content %}
+<div class="panel" style="max-width:640px; margin:0 auto;">
+  <div style="text-align:center; margin-bottom:18px;">
+    <div class="brand-mark" style="margin:0 auto 8px;"><i class="fa-solid fa-dumbbell"></i></div>
+    <h2 style="margin:0; font-family:'Anton',sans-serif; letter-spacing:0.08em;">POWER GYM</h2>
+    <p class="muted">Payment Receipt</p>
+  </div>
+  <div class="divider"></div>
+  <div class="row">
+    <div class="field"><label>Receipt No.</label><div class="mono">#{{ payment['id'] }}</div></div>
+    <div class="field"><label>Date</label><div>{{ payment['payment_date'] }}</div></div>
+  </div>
+  <div class="row">
+    <div class="field"><label>Member</label><div>{{ payment['member_name'] }}</div></div>
+    <div class="field"><label>Member Code</label><div class="mono">{{ payment['member_code'] }}</div></div>
+  </div>
+  <div class="row">
+    <div class="field"><label>Phone</label><div>{{ payment['phone'] }}</div></div>
+    <div class="field"><label>Plan</label><div>{{ payment['plan_name'] }}</div></div>
+  </div>
+  <div class="divider"></div>
+  <div class="row">
+    <div class="field"><label>Payment Type</label><div>{{ payment['payment_type'] }}</div></div>
+    <div class="field"><label>Amount</label><div style="font-size:1.4rem; font-weight:800; color:#fb7185;">Rs {{ payment['amount'] }}</div></div>
+  </div>
+  <div class="divider"></div>
+  <p class="muted" style="text-align:center; font-size:0.84rem;">Thank you for your payment. Keep this receipt for your records.</p>
+</div>
+{% endblock %}
+{% block extra_head %}
+<style>
+  @media print {
+    .topbar, .page-header .actions, .skip-link { display: none !important; }
+    body { background: #fff; color: #000; }
+    .panel { border: 1px solid #ccc; box-shadow: none; }
+  }
+</style>
+{% endblock %}

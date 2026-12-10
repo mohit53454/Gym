@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}Lead Detail{% endblock %}
+{% block eyebrow %}Lead Pipeline{% endblock %}
+{% block heading %}{{ lead['name'] }}{% endblock %}
+{% block description %}Manage this lead: status, notes and follow-up.{% endblock %}
+{% block actions %}
+<a class="btn btn-ghost" href="/inquiries"><i class="fa-solid fa-arrow-left"></i> Back to leads</a>
+{% if lead['status'] not in ('converted','closed','lost') %}
+<form method="POST" action="/lead/{{ lead['id'] }}/convert" style="display:inline;">
+  <button class="btn btn-primary" type="submit"><i class="fa-solid fa-user-check"></i> Convert to Member</button>
+</form>
+{% endif %}
+{% endblock %}
+{% block content %}
+<div class="grid-2">
+  <section class="panel">
+    <div class="section-title"><h3>Lead Info</h3></div>
+    <div class="action-list">
+      <div class="action-item"><div class="meta"><div class="title">Name</div><div class="sub">{{ lead['name'] }}</div></div></div>
+      <div class="action-item"><div class="meta"><div class="title">Phone</div><div class="sub">{{ lead['phone'] }}</div></div><div class="right"><a class="btn btn-ghost btn-sm" href="tel:{{ lead['phone'] }}"><i class="fa-solid fa-phone"></i></a></div></div>
+      <div class="action-item"><div class="meta"><div class="title">Plan Interest</div><div class="sub">{{ lead['plan_interest'] }}</div></div></div>
+      <div class="action-item"><div class="meta"><div class="title">Expected Join</div><div class="sub">{{ lead['expected_join_date'] }}</div></div></div>
+      <div class="action-item"><div class="meta"><div class="title">Source</div><div class="sub">{{ lead['source'] or '—' }}</div></div></div>
+      <div class="action-item"><div class="meta"><div class="title">Created</div><div class="sub">{{ lead['created_date'] }}</div></div></div>
+      <div class="action-item"><div class="meta"><div class="title">Last Contacted</div><div class="sub">{{ lead['last_contacted'] or '—' }}</div></div></div>
+    </div>
+
+    <div class="form-section">
+      <div class="form-section-title">Status</div>
+      <form method="POST" action="/lead/{{ lead['id'] }}/status" class="row">
+        <div class="field">
+          <select name="status">
+            {% for s in ['active','contacted','qualified','converted','lost','closed'] %}
+            <option value="{{ s }}" {% if lead['status']==s %}selected{% endif %}>{{ s|title }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field" style="align-self:end;">
+          <button class="btn btn-primary btn-sm" type="submit"><i class="fa-solid fa-check"></i> Update</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="form-section">
+      <div class="form-section-title">Follow-up Date</div>
+      <form method="POST" action="/lead/{{ lead['id'] }}/followup" class="row">
+        <div class="field">
+          <input type="date" name="follow_up_date" value="{{ lead['follow_up_date'] or '' }}">
+        </div>
+        <div class="field" style="align-self:end;">
+          <button class="btn btn-primary btn-sm" type="submit"><i class="fa-solid fa-calendar"></i> Set</button>
+        </div>
+      </form>
+    </div>
+
+    {% if lead['notes'] %}
+    <div class="form-section">
+      <div class="form-section-title">Initial Notes</div>
+      <p class="muted">{{ lead['notes'] }}</p>
+    </div>
+    {% endif %}
+  </section>
+
+  <section class="panel">
+    <div class="section-title"><h3>Activity Timeline</h3><p>Notes and changes for this lead</p></div>
+    <form method="POST" action="/lead/{{ lead['id'] }}/note" style="margin-bottom:14px;">
+      <div class="field">
+        <textarea name="note" rows="3" placeholder="Add a note or call summary..."></textarea>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-primary btn-sm" type="submit"><i class="fa-solid fa-plus"></i> Add Note</button>
+      </div>
+    </form>
+    <div class="action-list">
+      {% if activities %}
+      {% for a in activities %}
+      <div class="action-item">
+        <div class="meta">
+          <div class="title">{{ a['activity_type']|title }}</div>
+          <div class="sub">{{ a['note'] }}</div>
+          <div class="mini">{{ a['created_at'] }}</div>
+        </div>
+      </div>
+      {% endfor %}
+      {% else %}
+      <div class="empty-state" style="padding:24px 12px;">
+        <div class="icon"><i class="fa-solid fa-clock-rotate-left"></i></div>
+        <h3>No activity yet</h3>
+        <p>Add a note to start the timeline.</p>
+      </div>
+      {% endif %}
+    </div>
+  </section>
+</div>
+{% endblock %}
