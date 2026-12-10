@@ -269,6 +269,8 @@ def initialize_database():
                 cursor.execute("ALTER TABLE members ADD COLUMN member_code TEXT")
             if not column_exists(cursor, "members", "notes"):
                 cursor.execute("ALTER TABLE members ADD COLUMN notes TEXT")
+            if not column_exists(cursor, "members", "fee_amount"):
+                cursor.execute("ALTER TABLE members ADD COLUMN fee_amount INTEGER DEFAULT 0")
             if not column_exists(cursor, "admin_users", "admin_role"):
                 cursor.execute("ALTER TABLE admin_users ADD COLUMN admin_role TEXT DEFAULT 'owner'")
             cursor.execute("CREATE TABLE IF NOT EXISTS payments(id BIGSERIAL PRIMARY KEY,member_id INTEGER NOT NULL,amount INTEGER NOT NULL,payment_date TEXT NOT NULL,payment_type TEXT DEFAULT 'monthly')")
@@ -276,6 +278,8 @@ def initialize_database():
             cursor.execute("CREATE TABLE IF NOT EXISTS attendance(id BIGSERIAL PRIMARY KEY,member_id INTEGER NOT NULL,attendance_date TEXT NOT NULL,check_in_time TEXT,check_out_time TEXT)")
             cursor.execute("CREATE TABLE IF NOT EXISTS admin_users(id BIGSERIAL PRIMARY KEY,username TEXT NOT NULL UNIQUE,password_hash TEXT NOT NULL,full_name TEXT NOT NULL,created_date TEXT)")
             cursor.execute("CREATE TABLE IF NOT EXISTS customer_users(id BIGSERIAL PRIMARY KEY,username TEXT NOT NULL UNIQUE,password_hash TEXT NOT NULL,full_name TEXT NOT NULL,status TEXT DEFAULT 'active',created_by_admin_id INTEGER,created_date TEXT)")
+            if not column_exists(cursor, "customer_users", "member_id"):
+                cursor.execute("ALTER TABLE customer_users ADD COLUMN member_id INTEGER")
             cursor.execute("CREATE TABLE IF NOT EXISTS audit_log(id BIGSERIAL PRIMARY KEY,actor_id INTEGER,actor_role TEXT,action TEXT NOT NULL,entity_type TEXT,entity_id INTEGER,before_json TEXT,after_json TEXT,ip_address TEXT,created_at TEXT)")
             cursor.execute("CREATE TABLE IF NOT EXISTS notifications(id BIGSERIAL PRIMARY KEY,user_id INTEGER NOT NULL,user_role TEXT NOT NULL,title TEXT NOT NULL,body TEXT,notification_type TEXT DEFAULT 'info',read_at TEXT,created_at TEXT)")
             cursor.execute("INSERT OR IGNORE INTO admin_users(username, password_hash, full_name, created_date) VALUES(%s, %s, %s, %s)", ("admin", generate_password_hash("admin123"), "Power Gym Admin", datetime.today().strftime("%Y-%m-%d")))
@@ -315,6 +319,8 @@ def initialize_database():
                 cursor.execute("ALTER TABLE members ADD COLUMN member_code TEXT")
             if not column_exists(cursor, "members", "notes"):
                 cursor.execute("ALTER TABLE members ADD COLUMN notes TEXT")
+            if not column_exists(cursor, "members", "fee_amount"):
+                cursor.execute("ALTER TABLE members ADD COLUMN fee_amount INTEGER DEFAULT 0")
             if not column_exists(cursor, "admin_users", "admin_role"):
                 cursor.execute("ALTER TABLE admin_users ADD COLUMN admin_role TEXT DEFAULT 'owner'")
             cursor.execute("CREATE TABLE IF NOT EXISTS payments(id INTEGER PRIMARY KEY AUTOINCREMENT,member_id INTEGER NOT NULL,amount INTEGER NOT NULL,payment_date TEXT NOT NULL,payment_type TEXT DEFAULT 'monthly')")
@@ -322,6 +328,8 @@ def initialize_database():
             cursor.execute("CREATE TABLE IF NOT EXISTS attendance(id INTEGER PRIMARY KEY AUTOINCREMENT,member_id INTEGER NOT NULL,attendance_date TEXT NOT NULL,check_in_time TEXT,check_out_time TEXT)")
             cursor.execute("CREATE TABLE IF NOT EXISTS admin_users(id INTEGER PRIMARY KEY AUTOINCREMENT,username TEXT NOT NULL UNIQUE,password_hash TEXT NOT NULL,full_name TEXT NOT NULL,created_date TEXT)")
             cursor.execute("CREATE TABLE IF NOT EXISTS customer_users(id INTEGER PRIMARY KEY AUTOINCREMENT,username TEXT NOT NULL UNIQUE,password_hash TEXT NOT NULL,full_name TEXT NOT NULL,status TEXT DEFAULT 'active',created_by_admin_id INTEGER,created_date TEXT)")
+            if not column_exists(cursor, "customer_users", "member_id"):
+                cursor.execute("ALTER TABLE customer_users ADD COLUMN member_id INTEGER")
             cursor.execute("CREATE TABLE IF NOT EXISTS audit_log(id INTEGER PRIMARY KEY AUTOINCREMENT,actor_id INTEGER,actor_role TEXT,action TEXT NOT NULL,entity_type TEXT,entity_id INTEGER,before_json TEXT,after_json TEXT,ip_address TEXT,created_at TEXT)")
             cursor.execute("CREATE TABLE IF NOT EXISTS notifications(id INTEGER PRIMARY KEY AUTOINCREMENT,user_id INTEGER NOT NULL,user_role TEXT NOT NULL,title TEXT NOT NULL,body TEXT,notification_type TEXT DEFAULT 'info',read_at TEXT,created_at TEXT)")
             cursor.execute("INSERT OR IGNORE INTO admin_users(username, password_hash, full_name, created_date) VALUES(?, ?, ?, ?)", ("admin", generate_password_hash("admin123"), "Power Gym Admin", datetime.today().strftime("%Y-%m-%d")))
@@ -408,11 +416,11 @@ def generate_notifications(user_id):
         pass
 
 
-def create_member(cursor, name, phone, plan_name, start_date, fee_status="paid", trainer_id=None):
+def create_member(cursor, name, phone, plan_name, start_date, fee_status="paid", trainer_id=None, fee_amount=0):
     plan_duration = PLAN_DURATIONS.get(plan_name, 30)
     expiry_date = (datetime.strptime(start_date, "%Y-%m-%d") + timedelta(days=plan_duration)).strftime("%Y-%m-%d")
     today = datetime.today().strftime("%Y-%m-%d")
-    cursor.execute("INSERT INTO members(name, phone, plan_duration, plan_name, start_date, expiry_date, fee_status, created_date, trainer_id) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)", (name, phone, plan_duration, plan_name, start_date, expiry_date, fee_status, today, trainer_id))
+    cursor.execute("INSERT INTO members(name, phone, plan_duration, plan_name, start_date, expiry_date, fee_status, created_date, trainer_id, fee_amount) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (name, phone, plan_duration, plan_name, start_date, expiry_date, fee_status, today, trainer_id, fee_amount or 0))
     member_id = cursor.lastrowid
     cursor.execute("UPDATE members SET member_code=? WHERE id=?", (generate_member_code(member_id), member_id))
     return member_id
@@ -932,7 +940,12 @@ def new_member():
             return render_template("new_member.html", trainers=trainers)
         conn = connect_db()
         cursor = conn.cursor()
-        mid = create_member(cursor, name, phone, plan_name, start_date, request.form.get("fee_status", "paid"), request.form.get("trainer_id") or None)
+        mid =         fee_amount = request.form.get("fee_amount", "").strip()
+        try:
+            fee_amount_int = int(fee_amount) if fee_amount else 0
+        except ValueError:
+            fee_amount_int = 0
+        create_member(cursor, name, phone, plan_name, start_date, request.form.get("fee_status", "paid"), request.form.get("trainer_id") or None, fee_amount_int)
         conn.commit()
         conn.close()
         log_action("create_member", entity_type="members", entity_id=mid, after={"name": name, "plan": plan_name})
@@ -959,7 +972,20 @@ def member_detail(id):
         days_left = (datetime.strptime(member["expiry_date"], "%Y-%m-%d").date() - datetime.today().date()).days
     except (ValueError, TypeError):
         days_left = None
-    return render_template("member_detail.html", member=member, days_left=days_left)
+    cursor2 = conn.cursor() if False else None
+    # billing
+    conn2 = connect_db()
+    c2 = conn2.cursor()
+    c2.execute("SELECT COALESCE(SUM(amount),0) FROM payments WHERE member_id=?", (id,))
+    paid_total = c2.fetchone()[0] or 0
+    conn2.close()
+    fee_amount = member.get("fee_amount") if hasattr(member, "get") else (member["fee_amount"] if "fee_amount" in member.keys() else 0)
+    try:
+        fee_amount = int(fee_amount or 0)
+    except (ValueError, TypeError):
+        fee_amount = 0
+    balance = fee_amount - paid_total
+    return render_template("member_detail.html", member=member, days_left=days_left, paid_total=paid_total, fee_amount=fee_amount, balance=balance)
 
 
 @app.route("/member/<int:id>/notes", methods=["POST"])
@@ -1248,23 +1274,26 @@ def customer_accounts():
         full_name = request.form.get("full_name", "").strip()
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
+        member_id = request.form.get("member_id") or None
         if len(password) < 4:
             flash("Password must be at least 4 characters.", "error")
         elif full_name and username and password:
             try:
-                cursor.execute("INSERT INTO customer_users(username, password_hash, full_name, status, created_by_admin_id, created_date) VALUES(?, ?, ?, 'active', ?, ?)", (username, generate_password_hash(password), full_name, session.get("user_id"), datetime.today().strftime("%Y-%m-%d")))
+                cursor.execute("INSERT INTO customer_users(username, password_hash, full_name, status, created_by_admin_id, created_date, member_id) VALUES(?, ?, ?, 'active', ?, ?, ?)", (username, generate_password_hash(password), full_name, session.get("user_id"), datetime.today().strftime("%Y-%m-%d"), member_id))
                 new_uid = cursor.lastrowid
                 conn.commit()
-                log_action("create_customer_account", entity_type="customer_users", entity_id=new_uid, after={"username": username})
+                log_action("create_customer_account", entity_type="customer_users", entity_id=new_uid, after={"username": username, "member_id": member_id})
                 flash("Customer account created successfully.", "success")
             except DB_INTEGRITY_ERRORS:
                 flash("That customer username already exists.", "error")
         else:
             flash("Fill in full name, username, and password.", "error")
-    cursor.execute("SELECT cu.*, au.full_name AS admin_name FROM customer_users cu LEFT JOIN admin_users au ON cu.created_by_admin_id = au.id ORDER BY cu.created_date DESC, cu.id DESC")
+    cursor.execute("SELECT cu.*, au.full_name AS admin_name, m.name AS member_name FROM customer_users cu LEFT JOIN admin_users au ON cu.created_by_admin_id = au.id LEFT JOIN members m ON cu.member_id = m.id ORDER BY cu.created_date DESC, cu.id DESC")
     customers = cursor.fetchall()
+    cursor.execute("SELECT id, name, member_code FROM members WHERE expiry_date >= ? ORDER BY name", (datetime.today().strftime("%Y-%m-%d"),))
+    members = cursor.fetchall()
     conn.close()
-    return render_template("customer_accounts.html", customers=customers)
+    return render_template("customer_accounts.html", customers=customers, members=members)
 
 
 @app.route("/customer")
@@ -1277,8 +1306,21 @@ def customer_portal():
     recent_scans = cursor.fetchall()
     cursor.execute("SELECT COUNT(*) FROM attendance WHERE attendance_date=?", (today,))
     today_count = cursor.fetchone()[0]
+    # linked member for this customer
+    cursor.execute("SELECT member_id FROM customer_users WHERE id=?", (session.get("user_id"),))
+    row = cursor.fetchone()
+    member = None
+    member_payments = []
+    member_attendance = []
+    if row and row["member_id"]:
+        cursor.execute("SELECT m.*, t.name AS trainer_name FROM members m LEFT JOIN trainers t ON m.trainer_id = t.id WHERE m.id=?", (row["member_id"],))
+        member = cursor.fetchone()
+        cursor.execute("SELECT * FROM payments WHERE member_id=? ORDER BY payment_date DESC LIMIT 10", (row["member_id"],))
+        member_payments = cursor.fetchall()
+        cursor.execute("SELECT * FROM attendance WHERE member_id=? ORDER BY attendance_date DESC LIMIT 10", (row["member_id"],))
+        member_attendance = cursor.fetchall()
     conn.close()
-    return render_template("customer_portal.html", today=today, today_count=today_count, recent_scans=recent_scans)
+    return render_template("customer_portal.html", today=today, today_count=today_count, recent_scans=recent_scans, member=member, member_payments=member_payments, member_attendance=member_attendance)
 
 
 @app.route("/customer/scan", methods=["POST"])

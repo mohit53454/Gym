@@ -45,12 +45,18 @@
     </div>
     <div class="form-section">
       <div class="form-section-title">Billing</div>
-      <div class="field">
-        <label>Fee Status</label>
-        <select name="fee_status">
-          <option value="paid">Paid</option>
-          <option value="pending">Pending</option>
-        </select>
+      <div class="row">
+        <div class="field">
+          <label>Fee Amount (Rs)</label>
+          <input type="number" name="fee_amount" placeholder="0" min="0">
+        </div>
+        <div class="field">
+          <label>Fee Status</label>
+          <select name="fee_status">
+            <option value="paid">Paid</option>
+            <option value="pending">Pending</option>
+          </select>
+        </div>
       </div>
     </div>
     <div class="form-actions">

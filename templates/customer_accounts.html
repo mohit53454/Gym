@@ -23,6 +23,13 @@
         <label>Password</label>
         <input type="password" name="password" placeholder="Set a password" required>
       </div>
+      <div class="field">
+        <label>Link to Member (optional)</label>
+        <select name="member_id">
+          <option value="">No linked member</option>
+          {% for m in members %}<option value="{{ m['id'] }}">{{ m['name'] }} ({{ m['member_code'] }})</option>{% endfor %}
+        </select>
+      </div>
       <div class="form-actions">
         <button class="btn btn-primary" type="submit"><i class="fa-solid fa-user-plus"></i> Create Access</button>
       </div>
@@ -33,12 +40,13 @@
     <div class="section-title"><div><h3>Existing Customer Accounts</h3><p>Members with scanner access</p></div></div>
     {% if customers %}
     <table>
-      <thead><tr><th>Name</th><th>Username</th><th>Status</th><th>Created</th><th>Admin</th></tr></thead>
+      <thead><tr><th>Name</th><th>Username</th><th>Linked Member</th><th>Status</th><th>Created</th></tr></thead>
       <tbody>
         {% for customer in customers %}
         <tr>
           <td><strong>{{ customer['full_name'] }}</strong></td>
           <td>{{ customer['username'] }}</td>
+          <td>{{ customer['member_name'] or '-' }}</td>
           <td><span class="badge success">{{ customer['status'] }}</span></td>
           <td>{{ customer['created_date'] }}</td>
           <td>{{ customer['admin_name'] or '-' }}</td>
