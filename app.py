@@ -51,7 +51,8 @@ PLAN_DURATIONS = {
 }
 
 
-PRIMARY_DB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "power_gym.db")
+APP_DIR = os.path.dirname(os.path.abspath(__file__))
+PRIMARY_DB = os.environ.get("GYM_DB_PATH") or os.path.join("/tmp", "power_gym.db")
 
 # Simple in-memory login rate limiter
 LOGIN_ATTEMPTS = {}
@@ -83,7 +84,7 @@ def record_login_failure():
 
 def clear_login_failures():
     LOGIN_ATTEMPTS.pop(_login_key(), None)
-FALLBACK_DB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "power_gym_fallback.db")
+FALLBACK_DB = os.path.join(APP_DIR, "power_gym_fallback.db")
 DATABASE_URL = os.environ.get("DATABASE_URL") or os.environ.get("SUPABASE_DB_URL")
 USE_POSTGRES = bool(DATABASE_URL)
 POSTGRES_POOL = None
@@ -340,11 +341,13 @@ def initialize_database():
                     conn.close()
             except Exception:
                 pass
-    for candidate in [database_path(), FALLBACK_DB]:
+    candidates = [database_path(), FALLBACK_DB, os.path.join(APP_DIR, "power_gym.db"), "/tmp/power_gym.db"]
+    for candidate in candidates:
         try:
             if candidate == FALLBACK_DB:
                 os.environ["GYM_DB_PATH"] = FALLBACK_DB
             conn = connect_db(candidate)
+            os.environ["GYM_DB_PATH"] = candidate
             cursor = conn.cursor()
             cursor.execute("CREATE TABLE IF NOT EXISTS trainers(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,phone TEXT NOT NULL,specialty TEXT,status TEXT DEFAULT 'active',created_date TEXT)")
             cursor.execute("CREATE TABLE IF NOT EXISTS inquiries(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,phone TEXT NOT NULL,plan_interest TEXT NOT NULL,expected_join_date TEXT,status TEXT DEFAULT 'active',created_date TEXT,notes TEXT)")
@@ -394,7 +397,8 @@ def initialize_database():
             conn.commit()
             conn.close()
             return
-        except sqlite3.OperationalError:
+        except sqlite3.OperationalError as exc:
+            print(f"SQLite init failed for {candidate}: {exc}")
             try:
                 conn.close()
             except Exception:
