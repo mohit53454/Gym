@@ -3,6 +3,7 @@ services:
     name: fit-nation
     runtime: python
     plan: free
+    rootDir: gym
     buildCommand: pip install -r requirements.txt
     startCommand: gunicorn app:app --bind 0.0.0.0:$PORT
     envVars:
