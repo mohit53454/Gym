@@ -316,6 +316,15 @@ def initialize_database():
             cursor.execute("CREATE TABLE IF NOT EXISTS audit_log(id BIGSERIAL PRIMARY KEY,actor_id INTEGER,actor_role TEXT,action TEXT NOT NULL,entity_type TEXT,entity_id INTEGER,before_json TEXT,after_json TEXT,ip_address TEXT,created_at TEXT)")
             cursor.execute("CREATE TABLE IF NOT EXISTS notifications(id BIGSERIAL PRIMARY KEY,user_id INTEGER NOT NULL,user_role TEXT NOT NULL,title TEXT NOT NULL,body TEXT,notification_type TEXT DEFAULT 'info',read_at TEXT,created_at TEXT)")
             cursor.execute("CREATE TABLE IF NOT EXISTS appointments(id BIGSERIAL PRIMARY KEY,member_id INTEGER,name TEXT,phone TEXT,appointment_date TEXT,appointment_time TEXT,service TEXT,status TEXT DEFAULT 'scheduled',notes TEXT,created_date TEXT)")
+            cursor.execute("CREATE TABLE IF NOT EXISTS classes(id BIGSERIAL PRIMARY KEY,name TEXT NOT NULL,trainer_id INTEGER,capacity INTEGER DEFAULT 20,schedule_day TEXT,start_time TEXT,end_time TEXT,location TEXT,status TEXT DEFAULT 'active',created_date TEXT)")
+            cursor.execute("CREATE TABLE IF NOT EXISTS class_bookings(id BIGSERIAL PRIMARY KEY,class_id INTEGER NOT NULL,member_id INTEGER NOT NULL,booking_date TEXT,status TEXT DEFAULT 'booked',waitlist_position INTEGER,created_date TEXT)")
+            cursor.execute("CREATE TABLE IF NOT EXISTS waivers(id BIGSERIAL PRIMARY KEY,title TEXT NOT NULL,body TEXT,version INTEGER DEFAULT 1,created_date TEXT)")
+            cursor.execute("CREATE TABLE IF NOT EXISTS waiver_signatures(id BIGSERIAL PRIMARY KEY,waiver_id INTEGER NOT NULL,member_id INTEGER NOT NULL,signed_date TEXT,ip_address TEXT)")
+            cursor.execute("CREATE TABLE IF NOT EXISTS billing_cycles(id BIGSERIAL PRIMARY KEY,member_id INTEGER NOT NULL,cycle_start TEXT,cycle_end TEXT,amount INTEGER,status TEXT DEFAULT 'pending',retry_count INTEGER DEFAULT 0,created_date TEXT)")
+            cursor.execute("CREATE TABLE IF NOT EXISTS events(id BIGSERIAL PRIMARY KEY,title TEXT NOT NULL,description TEXT,event_date TEXT,event_time TEXT,location TEXT,capacity INTEGER DEFAULT 50,fee INTEGER DEFAULT 0,status TEXT DEFAULT 'upcoming',created_date TEXT)")
+            cursor.execute("CREATE TABLE IF NOT EXISTS event_registrations(id BIGSERIAL PRIMARY KEY,event_id INTEGER NOT NULL,member_id INTEGER,attendee_name TEXT,attendee_phone TEXT,status TEXT DEFAULT 'registered',created_date TEXT)")
+            cursor.execute("CREATE TABLE IF NOT EXISTS marketing_campaigns(id BIGSERIAL PRIMARY KEY,title TEXT NOT NULL,channel TEXT DEFAULT 'email',message TEXT,audience TEXT DEFAULT 'all',status TEXT DEFAULT 'draft',sent_count INTEGER DEFAULT 0,created_date TEXT)")
+            cursor.execute("CREATE TABLE IF NOT EXISTS trainer_profiles(id BIGSERIAL PRIMARY KEY,trainer_id INTEGER UNIQUE,bio TEXT,specialties TEXT,years_experience INTEGER DEFAULT 0,photo_url TEXT)")
             cursor.execute("INSERT OR IGNORE INTO admin_users(username, password_hash, full_name, created_date) VALUES(%s, %s, %s, %s)", ("admin", generate_password_hash("admin123"), "Fit Nation Admin", datetime.today().strftime("%Y-%m-%d")))
             cursor.execute("SELECT id FROM members WHERE member_code IS NULL OR member_code = ''")
             for row in cursor.fetchall():
@@ -369,6 +378,15 @@ def initialize_database():
             cursor.execute("CREATE TABLE IF NOT EXISTS audit_log(id INTEGER PRIMARY KEY AUTOINCREMENT,actor_id INTEGER,actor_role TEXT,action TEXT NOT NULL,entity_type TEXT,entity_id INTEGER,before_json TEXT,after_json TEXT,ip_address TEXT,created_at TEXT)")
             cursor.execute("CREATE TABLE IF NOT EXISTS notifications(id INTEGER PRIMARY KEY AUTOINCREMENT,user_id INTEGER NOT NULL,user_role TEXT NOT NULL,title TEXT NOT NULL,body TEXT,notification_type TEXT DEFAULT 'info',read_at TEXT,created_at TEXT)")
             cursor.execute("CREATE TABLE IF NOT EXISTS appointments(id INTEGER PRIMARY KEY AUTOINCREMENT,member_id INTEGER,name TEXT,phone TEXT,appointment_date TEXT,appointment_time TEXT,service TEXT,status TEXT DEFAULT 'scheduled',notes TEXT,created_date TEXT)")
+            cursor.execute("CREATE TABLE IF NOT EXISTS classes(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,trainer_id INTEGER,capacity INTEGER DEFAULT 20,schedule_day TEXT,start_time TEXT,end_time TEXT,location TEXT,status TEXT DEFAULT 'active',created_date TEXT)")
+            cursor.execute("CREATE TABLE IF NOT EXISTS class_bookings(id INTEGER PRIMARY KEY AUTOINCREMENT,class_id INTEGER NOT NULL,member_id INTEGER NOT NULL,booking_date TEXT,status TEXT DEFAULT 'booked',waitlist_position INTEGER,created_date TEXT)")
+            cursor.execute("CREATE TABLE IF NOT EXISTS waivers(id INTEGER PRIMARY KEY AUTOINCREMENT,title TEXT NOT NULL,body TEXT,version INTEGER DEFAULT 1,created_date TEXT)")
+            cursor.execute("CREATE TABLE IF NOT EXISTS waiver_signatures(id INTEGER PRIMARY KEY AUTOINCREMENT,waiver_id INTEGER NOT NULL,member_id INTEGER NOT NULL,signed_date TEXT,ip_address TEXT)")
+            cursor.execute("CREATE TABLE IF NOT EXISTS billing_cycles(id INTEGER PRIMARY KEY AUTOINCREMENT,member_id INTEGER NOT NULL,cycle_start TEXT,cycle_end TEXT,amount INTEGER,status TEXT DEFAULT 'pending',retry_count INTEGER DEFAULT 0,created_date TEXT)")
+            cursor.execute("CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY AUTOINCREMENT,title TEXT NOT NULL,description TEXT,event_date TEXT,event_time TEXT,location TEXT,capacity INTEGER DEFAULT 50,fee INTEGER DEFAULT 0,status TEXT DEFAULT 'upcoming',created_date TEXT)")
+            cursor.execute("CREATE TABLE IF NOT EXISTS event_registrations(id INTEGER PRIMARY KEY AUTOINCREMENT,event_id INTEGER NOT NULL,member_id INTEGER,attendee_name TEXT,attendee_phone TEXT,status TEXT DEFAULT 'registered',created_date TEXT)")
+            cursor.execute("CREATE TABLE IF NOT EXISTS marketing_campaigns(id INTEGER PRIMARY KEY AUTOINCREMENT,title TEXT NOT NULL,channel TEXT DEFAULT 'email',message TEXT,audience TEXT DEFAULT 'all',status TEXT DEFAULT 'draft',sent_count INTEGER DEFAULT 0,created_date TEXT)")
+            cursor.execute("CREATE TABLE IF NOT EXISTS trainer_profiles(id INTEGER PRIMARY KEY AUTOINCREMENT,trainer_id INTEGER UNIQUE,bio TEXT,specialties TEXT,years_experience INTEGER DEFAULT 0,photo_url TEXT)")
             cursor.execute("INSERT OR IGNORE INTO admin_users(username, password_hash, full_name, created_date) VALUES(?, ?, ?, ?)", ("admin", generate_password_hash("admin123"), "Fit Nation Admin", datetime.today().strftime("%Y-%m-%d")))
             cursor.execute("SELECT id FROM members WHERE member_code IS NULL OR member_code = ''")
             for row in cursor.fetchall():
@@ -1130,6 +1148,292 @@ def cancel_appointment(id):
     log_action("cancel_appointment", entity_type="appointments", entity_id=id)
     flash("Appointment cancelled.", "info")
     return redirect("/appointments")
+
+
+# ---- Classes & bookings ----
+@app.route("/classes", methods=["GET", "POST"])
+@login_required("admin")
+def classes():
+    conn = connect_db()
+    cursor = conn.cursor()
+    if request.method == "POST":
+        cursor.execute("""INSERT INTO classes(name,trainer_id,capacity,schedule_day,start_time,end_time,location,status,created_date)
+                          VALUES(?,?,?,?,?,?,?,?,?)""",
+                      (request.form.get("name"), request.form.get("trainer_id") or None, int(request.form.get("capacity") or 20),
+                       request.form.get("schedule_day"), request.form.get("start_time"), request.form.get("end_time"),
+                       request.form.get("location"), "active", datetime.today().strftime("%Y-%m-%d")))
+        conn.commit()
+        log_action("create_class", entity_type="classes", entity_id=cursor.lastrowid)
+        flash("Class created.", "success")
+        return redirect("/classes")
+    cursor.execute("""SELECT c.*, t.name AS trainer_name,
+                      (SELECT COUNT(*) FROM class_bookings b WHERE b.class_id=c.id AND b.status='booked') AS booked_count
+                      FROM classes c LEFT JOIN trainers t ON c.trainer_id=t.id ORDER BY c.schedule_day, c.start_time""")
+    cls = cursor.fetchall()
+    cursor.execute("SELECT id, name FROM trainers WHERE status='active' ORDER BY name")
+    trainers = cursor.fetchall()
+    cursor.execute("SELECT id, name, phone FROM members WHERE status='active' ORDER BY name")
+    members = cursor.fetchall()
+    conn.close()
+    return render_template("classes.html", classes=cls, trainers=trainers, members=members)
+
+
+@app.route("/book_class/<int:class_id>", methods=["POST"])
+@login_required("admin")
+def book_class(class_id):
+    conn = connect_db()
+    cursor = conn.cursor()
+    member_id = request.form.get("member_id")
+    cursor.execute("SELECT capacity FROM classes WHERE id=?", (class_id,))
+    c = cursor.fetchone()
+    cursor.execute("SELECT COUNT(*) AS n FROM class_bookings WHERE class_id=? AND status='booked'", (class_id,))
+    booked = cursor.fetchone()["n"]
+    status = "booked"
+    wait_pos = None
+    if c and booked >= (c["capacity"] or 20):
+        status = "waitlist"
+        cursor.execute("SELECT COALESCE(MAX(waitlist_position),0)+1 AS p FROM class_bookings WHERE class_id=? AND status='waitlist'", (class_id,))
+        wait_pos = cursor.fetchone()["p"]
+    cursor.execute("INSERT INTO class_bookings(class_id,member_id,booking_date,status,waitlist_position,created_date) VALUES(?,?,?,?,?,?)",
+                   (class_id, member_id, datetime.today().strftime("%Y-%m-%d"), status, wait_pos, datetime.today().strftime("%Y-%m-%d")))
+    conn.commit()
+    conn.close()
+    flash("Booked." if status == "booked" else "Added to waitlist.", "success")
+    return redirect("/classes")
+
+
+@app.route("/cancel_booking/<int:id>")
+@login_required("admin")
+def cancel_booking(id):
+    conn = connect_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT class_id FROM class_bookings WHERE id=?", (id,))
+    row = cursor.fetchone()
+    cursor.execute("UPDATE class_bookings SET status='cancelled' WHERE id=?", (id,))
+    conn.commit()
+    # promote first waitlisted
+    if row:
+        cursor.execute("SELECT id FROM class_bookings WHERE class_id=? AND status='waitlist' ORDER BY waitlist_position LIMIT 1", (row["class_id"],))
+        nxt = cursor.fetchone()
+        if nxt:
+            cursor.execute("UPDATE class_bookings SET status='booked', waitlist_position=NULL WHERE id=?", (nxt["id"],))
+            conn.commit()
+    conn.close()
+    flash("Booking cancelled.", "info")
+    return redirect("/classes")
+
+
+# ---- Waivers ----
+@app.route("/waivers", methods=["GET", "POST"])
+@login_required("admin")
+def waivers():
+    conn = connect_db()
+    cursor = conn.cursor()
+    if request.method == "POST":
+        cursor.execute("INSERT INTO waivers(title,body,version,created_date) VALUES(?,?,1,?)",
+                       (request.form.get("title"), request.form.get("body"), datetime.today().strftime("%Y-%m-%d")))
+        conn.commit()
+        flash("Waiver created.", "success")
+        return redirect("/waivers")
+    cursor.execute("SELECT w.*, (SELECT COUNT(*) FROM waiver_signatures s WHERE s.waiver_id=w.id) AS sig_count FROM waivers w ORDER BY w.id DESC")
+    ws = cursor.fetchall()
+    cursor.execute("SELECT id, name FROM members ORDER BY name")
+    members = cursor.fetchall()
+    conn.close()
+    return render_template("waivers.html", waivers=ws, members=members)
+
+
+@app.route("/sign_waiver/<int:waiver_id>", methods=["POST"])
+@login_required("admin")
+def sign_waiver(waiver_id):
+    conn = connect_db()
+    cursor = conn.cursor()
+    cursor.execute("INSERT INTO waiver_signatures(waiver_id,member_id,signed_date,ip_address) VALUES(?,?,?,?)",
+                   (waiver_id, request.form.get("member_id"), datetime.today().strftime("%Y-%m-%d"), request.remote_addr))
+    conn.commit()
+    conn.close()
+    log_action("sign_waiver", entity_type="waivers", entity_id=waiver_id)
+    flash("Waiver signed.", "success")
+    return redirect("/waivers")
+
+
+# ---- Billing cycles / dunning ----
+@app.route("/billing", methods=["GET", "POST"])
+@login_required("admin")
+def billing():
+    conn = connect_db()
+    cursor = conn.cursor()
+    if request.method == "POST":
+        # generate cycles for all active members for next month
+        cursor.execute("SELECT id, fee_amount, expiry_date FROM members WHERE status='active'")
+        for m in cursor.fetchall():
+            cursor.execute("INSERT INTO billing_cycles(member_id,cycle_start,cycle_end,amount,status,created_date) VALUES(?,?,?,?,?,?)",
+                           (m["id"], datetime.today().strftime("%Y-%m-%d"), m["expiry_date"], m["fee_amount"] or 0, "pending", datetime.today().strftime("%Y-%m-%d")))
+        conn.commit()
+        flash("Billing cycles generated.", "success")
+        return redirect("/billing")
+    cursor.execute("""SELECT b.*, m.name AS member_name FROM billing_cycles b JOIN members m ON b.member_id=m.id ORDER BY b.created_date DESC""")
+    cycles = cursor.fetchall()
+    conn.close()
+    return render_template("billing.html", cycles=cycles)
+
+
+@app.route("/billing_retry/<int:id>")
+@login_required("admin")
+def billing_retry(id):
+    conn = connect_db()
+    cursor = conn.cursor()
+    cursor.execute("UPDATE billing_cycles SET retry_count=retry_count+1, status='pending' WHERE id=?", (id,))
+    conn.commit()
+    conn.close()
+    flash("Retry scheduled.", "info")
+    return redirect("/billing")
+
+
+@app.route("/billing_mark_paid/<int:id>")
+@login_required("admin")
+def billing_mark_paid(id):
+    conn = connect_db()
+    cursor = conn.cursor()
+    cursor.execute("UPDATE billing_cycles SET status='paid' WHERE id=?", (id,))
+    conn.commit()
+    conn.close()
+    flash("Marked paid.", "success")
+    return redirect("/billing")
+
+
+# ---- Events ----
+@app.route("/events", methods=["GET", "POST"])
+@login_required("admin")
+def events():
+    conn = connect_db()
+    cursor = conn.cursor()
+    if request.method == "POST":
+        cursor.execute("""INSERT INTO events(title,description,event_date,event_time,location,capacity,fee,status,created_date)
+                          VALUES(?,?,?,?,?,?,?,?,?)""",
+                      (request.form.get("title"), request.form.get("description"), request.form.get("event_date"),
+                       request.form.get("event_time"), request.form.get("location"), int(request.form.get("capacity") or 50),
+                       int(request.form.get("fee") or 0), "upcoming", datetime.today().strftime("%Y-%m-%d")))
+        conn.commit()
+        flash("Event created.", "success")
+        return redirect("/events")
+    cursor.execute("SELECT e.*, (SELECT COUNT(*) FROM event_registrations r WHERE r.event_id=e.id) AS reg_count FROM events e ORDER BY e.event_date")
+    evs = cursor.fetchall()
+    cursor.execute("SELECT id, name, phone FROM members ORDER BY name")
+    members = cursor.fetchall()
+    conn.close()
+    return render_template("events.html", events=evs, members=members)
+
+
+@app.route("/register_event/<int:event_id>", methods=["POST"])
+@login_required("admin")
+def register_event(event_id):
+    conn = connect_db()
+    cursor = conn.cursor()
+    cursor.execute("INSERT INTO event_registrations(event_id,member_id,attendee_name,attendee_phone,status,created_date) VALUES(?,?,?,?,?,?)",
+                   (event_id, request.form.get("member_id") or None, request.form.get("attendee_name"),
+                    request.form.get("attendee_phone"), "registered", datetime.today().strftime("%Y-%m-%d")))
+    conn.commit()
+    conn.close()
+    flash("Registered.", "success")
+    return redirect("/events")
+
+
+# ---- Marketing campaigns ----
+@app.route("/marketing", methods=["GET", "POST"])
+@login_required("admin")
+def marketing():
+    conn = connect_db()
+    cursor = conn.cursor()
+    if request.method == "POST":
+        cursor.execute("INSERT INTO marketing_campaigns(title,channel,message,audience,status,sent_count,created_date) VALUES(?,?,?,?,?,?,?)",
+                       (request.form.get("title"), request.form.get("channel"), request.form.get("message"),
+                        request.form.get("audience"), "draft", 0, datetime.today().strftime("%Y-%m-%d")))
+        conn.commit()
+        flash("Campaign saved as draft.", "success")
+        return redirect("/marketing")
+    cursor.execute("SELECT * FROM marketing_campaigns ORDER BY created_date DESC")
+    campaigns = cursor.fetchall()
+    conn.close()
+    return render_template("marketing.html", campaigns=campaigns)
+
+
+@app.route("/marketing_send/<int:id>")
+@login_required("admin")
+def marketing_send(id):
+    conn = connect_db()
+    cursor = conn.cursor()
+    cursor.execute("UPDATE marketing_campaigns SET status='sent', sent_count=(SELECT COUNT(*) FROM members) WHERE id=?", (id,))
+    conn.commit()
+    conn.close()
+    flash("Campaign marked sent (demo: no real delivery).", "info")
+    return redirect("/marketing")
+
+
+# ---- Trainer profiles ----
+@app.route("/trainer_profile/<int:trainer_id>", methods=["GET", "POST"])
+@login_required("admin")
+def trainer_profile(trainer_id):
+    conn = connect_db()
+    cursor = conn.cursor()
+    if request.method == "POST":
+        cursor.execute("SELECT id FROM trainer_profiles WHERE trainer_id=?", (trainer_id,))
+        existing = cursor.fetchone()
+        if existing:
+            cursor.execute("UPDATE trainer_profiles SET bio=?,specialties=?,years_experience=?,photo_url=? WHERE trainer_id=?",
+                           (request.form.get("bio"), request.form.get("specialties"), int(request.form.get("years") or 0), request.form.get("photo_url"), trainer_id))
+        else:
+            cursor.execute("INSERT INTO trainer_profiles(trainer_id,bio,specialties,years_experience,photo_url) VALUES(?,?,?,?,?)",
+                           (trainer_id, request.form.get("bio"), request.form.get("specialties"), int(request.form.get("years") or 0), request.form.get("photo_url")))
+        conn.commit()
+        flash("Profile saved.", "success")
+        return redirect(f"/trainer_profile/{trainer_id}")
+    cursor.execute("SELECT * FROM trainers WHERE id=?", (trainer_id,))
+    trainer = cursor.fetchone()
+    cursor.execute("SELECT * FROM trainer_profiles WHERE trainer_id=?", (trainer_id,))
+    profile = cursor.fetchone()
+    conn.close()
+    return render_template("trainer_profile.html", trainer=trainer, profile=profile)
+
+
+# ---- Analytics ----
+@app.route("/analytics")
+@login_required("admin")
+def analytics():
+    conn = connect_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT COUNT(*) AS n FROM members")
+    total_members = cursor.fetchone()["n"]
+    cursor.execute("SELECT COUNT(*) AS n FROM members WHERE status='active'")
+    active_members = cursor.fetchone()["n"]
+    cursor.execute("SELECT COUNT(*) AS n FROM members WHERE expiry_date < ?", (datetime.today().strftime("%Y-%m-%d"),))
+    expired = cursor.fetchone()["n"]
+    cursor.execute("SELECT COALESCE(SUM(amount),0) AS s FROM payments")
+    total_rev = cursor.fetchone()["s"]
+    cursor.execute("SELECT COUNT(*) AS n FROM class_bookings WHERE status='booked'")
+    class_bookings = cursor.fetchone()["n"]
+    cursor.execute("SELECT COUNT(*) AS n FROM event_registrations")
+    event_regs = cursor.fetchone()["n"]
+    cursor.execute("SELECT COUNT(*) AS n FROM waiver_signatures")
+    waivers_signed = cursor.fetchone()["n"]
+    cursor.execute("SELECT COUNT(*) AS n FROM billing_cycles WHERE status='pending'")
+    pending_billing = cursor.fetchone()["n"]
+    conn.close()
+    return render_template("analytics.html", total_members=total_members, active_members=active_members,
+                          expired=expired, total_rev=total_rev, class_bookings=class_bookings,
+                          event_regs=event_regs, waivers_signed=waivers_signed, pending_billing=pending_billing)
+
+
+# ---- Public pricing page ----
+@app.route("/pricing")
+def pricing():
+    plans = [
+        {"name": "Basic", "price": 999, "duration": "30 days", "features": ["Gym access", "Locker room", "1 trainer session"], "best": False},
+        {"name": "Premium", "price": 2499, "duration": "90 days", "features": ["All Basic", "Unlimited classes", "4 trainer sessions", "Sauna"], "best": True},
+        {"name": "Elite", "price": 4499, "duration": "180 days", "features": ["All Premium", "Personal trainer", "Nutrition plan", "Guest passes"], "best": False},
+        {"name": "Annual", "price": 14999, "duration": "365 days", "features": ["All Elite", "Priority booking", "Freeze 30 days"], "best": False},
+    ]
+    return render_template("pricing.html", plans=plans)
 
 
 @app.route("/renew_member/<int:id>", methods=["GET", "POST"])

@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Classes{% endblock %}
+{% block eyebrow %}Scheduling{% endblock %}
+{% block heading %}CLASSES{% endblock %}
+{% block description %}Manage fitness classes, capacity and waitlists.{% endblock %}
+{% block content %}
+<div class="grid-2">
+  <section class="panel">
+    <div class="section-title"><h3>Create Class</h3></div>
+    <form method="POST">
+      <div class="field"><label>Name</label><input type="text" name="name" required></div>
+      <div class="form-grid">
+        <div class="field"><label>Trainer</label><select name="trainer_id"><option value="">--</option>{% for t in trainers %}<option value="{{ t['id'] }}">{{ t['name'] }}</option>{% endfor %}</select></div>
+        <div class="field"><label>Capacity</label><input type="number" name="capacity" value="20"></div>
+      </div>
+      <div class="form-grid">
+        <div class="field"><label>Day</label><input type="text" name="schedule_day" placeholder="Monday"></div>
+        <div class="field"><label>Start</label><input type="time" name="start_time"></div>
+        <div class="field"><label>End</label><input type="time" name="end_time"></div>
+      </div>
+      <div class="field"><label>Location</label><input type="text" name="location"></div>
+      <div class="form-actions"><button class="btn btn-primary" type="submit"><i class="fa-solid fa-plus"></i> Create</button></div>
+    </form>
+  </section>
+  <section class="panel">
+    <div class="section-title"><h3>Classes</h3></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Name</th><th>Trainer</th><th>Day/Time</th><th>Booked</th><th>Book</th></tr></thead>
+        <tbody>
+          {% for c in classes %}
+          <tr>
+            <td>{{ c['name'] }} <span class="badge badge-muted">{{ c['location'] or '' }}</span></td>
+            <td>{{ c['trainer_name'] or '-' }}</td>
+            <td>{{ c['schedule_day'] }} {{ c['start_time'] }}-{{ c['end_time'] }}</td>
+            <td>{{ c['booked_count'] }}/{{ c['capacity'] }}</td>
+            <td>
+              <form method="POST" action="/book_class/{{ c['id'] }}" style="display:inline-flex;gap:.3rem;">
+                <select name="member_id" style="max-width:140px;">
+                  <option value="">Member...</option>
+                  {% for m in members %}<option value="{{ m['id'] }}">{{ m['name'] }}</option>{% endfor %}
+                </select>
+                <button class="btn btn-ghost btn-sm" type="submit"><i class="fa-solid fa-user-plus"></i></button>
+              </form>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="5" class="empty">No classes yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    
+  </section>
+</div>
+{% endblock %}

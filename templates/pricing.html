@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Pricing{% endblock %}
+{% block eyebrow %}Plans{% endblock %}
+{% block heading %}MEMBERSHIPS{% endblock %}
+{% block description %}Choose the plan that fits you.{% endblock %}
+{% block content %}
+<div class="pricing-grid">
+  {% for p in plans %}
+  <div class="pricing-card {% if p['best'] %}pricing-best{% endif %}">
+    {% if p['best'] %}<div class="pricing-badge">BEST VALUE</div>{% endif %}
+    <h3>{{ p['name'] }}</h3>
+    <div class="pricing-price">Rs {{ p['price'] }}<span>/{{ p['duration'] }}</span></div>
+    <ul>
+      {% for f in p['features'] %}<li><i class="fa-solid fa-check"></i> {{ f }}</li>{% endfor %}
+    </ul>
+    <a class="btn btn-primary" href="/login" style="width:100%;justify-content:center;">Get Started</a>
+  </div>
+  {% endfor %}
+</div>
+<style>
+.pricing-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem;}
+.pricing-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:1.4rem;position:relative;}
+.pricing-best{border-color:var(--red);box-shadow:0 0 24px rgba(225,29,72,.25);}
+.pricing-badge{position:absolute;top:-10px;right:14px;background:var(--red);color:#fff;font-size:.7rem;font-weight:700;padding:.25rem .6rem;border-radius:999px;letter-spacing:.08em;}
+.pricing-price{font-size:2rem;font-weight:800;color:var(--red);margin:.6rem 0;}
+.pricing-price span{font-size:.85rem;color:var(--muted);font-weight:400;}
+.pricing-card ul{list-style:none;padding:0;margin:0 0 1rem;}
+.pricing-card li{padding:.35rem 0;color:var(--muted);font-size:.9rem;}
+.pricing-card li i{color:var(--red);margin-right:.4rem;}
+</style>
+{% endblock %}

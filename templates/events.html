@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Events{% endblock %}
+{% block eyebrow %}Engagement{% endblock %}
+{% block heading %}EVENTS{% endblock %}
+{% block description %}Workshops, challenges and community events.{% endblock %}
+{% block content %}
+<div class="grid-2">
+  <section class="panel">
+    <div class="section-title"><h3>Create Event</h3></div>
+    <form method="POST">
+      <div class="field"><label>Title</label><input type="text" name="title" required></div>
+      <div class="field"><label>Description</label><textarea name="description"></textarea></div>
+      <div class="form-grid">
+        <div class="field"><label>Date</label><input type="date" name="event_date" required></div>
+        <div class="field"><label>Time</label><input type="time" name="event_time"></div>
+      </div>
+      <div class="form-grid">
+        <div class="field"><label>Location</label><input type="text" name="location"></div>
+        <div class="field"><label>Capacity</label><input type="number" name="capacity" value="50"></div>
+        <div class="field"><label>Fee</label><input type="number" name="fee" value="0"></div>
+      </div>
+      <div class="form-actions"><button class="btn btn-primary" type="submit"><i class="fa-solid fa-plus"></i> Create</button></div>
+    </form>
+  </section>
+  <section class="panel">
+    <div class="section-title"><h3>Events</h3></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Title</th><th>Date</th><th>Registered</th><th>Register</th></tr></thead>
+        <tbody>
+          {% for e in events %}
+          <tr>
+            <td>{{ e['title'] }} <span class="badge badge-muted">{{ e['location'] or '' }}</span></td>
+            <td>{{ e['event_date'] }} {{ e['event_time'] or '' }}</td>
+            <td>{{ e['reg_count'] }}/{{ e['capacity'] }}</td>
+            <td>
+              <form method="POST" action="/register_event/{{ e['id'] }}" style="display:inline-flex;gap:.3rem;">
+                <select name="member_id" style="max-width:140px;"><option value="">Member...</option>{% for m in members %}<option value="{{ m['id'] }}">{{ m['name'] }}</option>{% endfor %}</select>
+                <button class="btn btn-ghost btn-sm" type="submit"><i class="fa-solid fa-user-plus"></i></button>
+              </form>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4" class="empty">No events yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+{% endblock %}

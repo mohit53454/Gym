@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Marketing{% endblock %}
+{% block eyebrow %}Growth{% endblock %}
+{% block heading %}MARKETING{% endblock %}
+{% block description %}Campaigns and announcements (demo).{% endblock %}
+{% block content %}
+<div class="grid-2">
+  <section class="panel">
+    <div class="section-title"><h3>New Campaign</h3></div>
+    <form method="POST">
+      <div class="field"><label>Title</label><input type="text" name="title" required></div>
+      <div class="form-grid">
+        <div class="field"><label>Channel</label><select name="channel"><option value="email">Email</option><option value="sms">SMS</option><option value="whatsapp">WhatsApp</option></select></div>
+        <div class="field"><label>Audience</label><select name="audience"><option value="all">All members</option><option value="active">Active</option><option value="expired">Expired</option></select></div>
+      </div>
+      <div class="field"><label>Message</label><textarea name="message" rows="4" required></textarea></div>
+      <div class="form-actions"><button class="btn btn-primary" type="submit"><i class="fa-solid fa-paper-plane"></i> Save Draft</button></div>
+    </form>
+  </section>
+  <section class="panel">
+    <div class="section-title"><h3>Campaigns</h3></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Title</th><th>Channel</th><th>Audience</th><th>Status</th><th>Sent</th><th>Actions</th></tr></thead>
+        <tbody>
+          {% for c in campaigns %}
+          <tr>
+            <td>{{ c['title'] }}</td>
+            <td>{{ c['channel'] }}</td>
+            <td>{{ c['audience'] }}</td>
+            <td><span class="badge {% if c['status']=='sent' %}badge-success{% else %}badge-muted{% endif %}">{{ c['status'] }}</span></td>
+            <td>{{ c['sent_count'] }}</td>
+            <td>{% if c['status']!='sent' %}<a class="btn btn-ghost btn-sm" href="/marketing_send/{{ c['id'] }}"><i class="fa-solid fa-paper-plane"></i></a>{% endif %}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="6" class="empty">No campaigns yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="muted" style="margin-top:.6rem;font-size:.85rem;">Demo mode: sending marks the campaign sent without real delivery.</p>
+  </section>
+</div>
+{% endblock %}

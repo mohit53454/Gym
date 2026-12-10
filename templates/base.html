@@ -454,6 +454,12 @@
       <a href="/payments" class="{% if request.path.startswith('/payments') or request.path.startswith('/record_payment') or request.path.startswith('/receipt') %}active{% endif %}"><i class="fa-solid fa-indian-rupee-sign"></i> Payments</a>
       <a href="/attendance" class="{% if request.path.startswith('/attendance') or request.path.startswith('/record_attendance') %}active{% endif %}"><i class="fa-solid fa-clipboard-check"></i> Attendance</a>
       <a href="/appointments" class="{% if request.path.startswith('/appointments') %}active{% endif %}"><i class="fa-solid fa-calendar-check"></i> Appointments</a>
+      <a href="/classes" class="{% if request.path.startswith('/classes') or request.path.startswith('/book_class') %}active{% endif %}"><i class="fa-solid fa-people-group"></i> Classes</a>
+      <a href="/events" class="{% if request.path.startswith('/events') %}active{% endif %}"><i class="fa-solid fa-calendar-star"></i> Events</a>
+      <a href="/waivers" class="{% if request.path.startswith('/waivers') %}active{% endif %}"><i class="fa-solid fa-file-signature"></i> Waivers</a>
+      <a href="/billing" class="{% if request.path.startswith('/billing') %}active{% endif %}"><i class="fa-solid fa-file-invoice-dollar"></i> Billing</a>
+      <a href="/marketing" class="{% if request.path.startswith('/marketing') %}active{% endif %}"><i class="fa-solid fa-bullhorn"></i> Marketing</a>
+      <a href="/analytics" class="{% if request.path.startswith('/analytics') %}active{% endif %}"><i class="fa-solid fa-chart-pie"></i> Analytics</a>
       <div class="sidebar-section">More</div>
       <a href="/trainers" class="{% if request.path.startswith('/trainers') or request.path.startswith('/add_trainer') %}active{% endif %}"><i class="fa-solid fa-person-chalkboard"></i> Trainers</a>
       <a href="/reminders" class="{% if request.path.startswith('/reminders') %}active{% endif %}"><i class="fa-solid fa-bell"></i> Reminders</a>

@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Analytics{% endblock %}
+{% block eyebrow %}Insights{% endblock %}
+{% block heading %}ANALYTICS{% endblock %}
+{% block description %}Business metrics at a glance.{% endblock %}
+{% block content %}
+<div class="stat-grid">
+  <div class="stat-card"><div class="stat-icon"><i class="fa-solid fa-users"></i></div><div class="stat-label">Total Members</div><div class="stat-value">{{ total_members }}</div></div>
+  <div class="stat-card"><div class="stat-icon"><i class="fa-solid fa-user-check"></i></div><div class="stat-label">Active Members</div><div class="stat-value">{{ active_members }}</div></div>
+  <div class="stat-card"><div class="stat-icon"><i class="fa-solid fa-user-xmark"></i></div><div class="stat-label">Expired</div><div class="stat-value">{{ expired }}</div></div>
+  <div class="stat-card"><div class="stat-icon"><i class="fa-solid fa-indian-rupee-sign"></i></div><div class="stat-label">Total Revenue</div><div class="stat-value">Rs {{ total_rev }}</div></div>
+  <div class="stat-card"><div class="stat-icon"><i class="fa-solid fa-people-group"></i></div><div class="stat-label">Class Bookings</div><div class="stat-value">{{ class_bookings }}</div></div>
+  <div class="stat-card"><div class="stat-icon"><i class="fa-solid fa-calendar-star"></i></div><div class="stat-label">Event Registrations</div><div class="stat-value">{{ event_regs }}</div></div>
+  <div class="stat-card"><div class="stat-icon"><i class="fa-solid fa-file-signature"></i></div><div class="stat-label">Waivers Signed</div><div class="stat-value">{{ waivers_signed }}</div></div>
+  <div class="stat-card"><div class="stat-icon"><i class="fa-solid fa-file-invoice"></i></div><div class="stat-label">Pending Billing</div><div class="stat-value">{{ pending_billing }}</div></div>
+</div>
+{% endblock %}
