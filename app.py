@@ -1475,6 +1475,90 @@ def settings():
     return render_template("settings.html", admins=admins)
 
 
+@app.route("/reports")
+@login_required("admin")
+def reports():
+    conn = connect_db()
+    cursor = conn.cursor()
+    today = datetime.today().strftime("%Y-%m-%d")
+    # revenue by month (last 6)
+    months = []
+    rev_by_month = []
+    for i in range(5, -1, -1):
+        d = (datetime.today().replace(day=1) - timedelta(days=i*28)).replace(day=1)
+        # compute month start/end properly
+        start = d.replace(day=1)
+        if start.month == 12:
+            end = start.replace(year=start.year+1, month=1, day=1) - timedelta(days=1)
+        else:
+            end = start.replace(month=start.month+1, day=1) - timedelta(days=1)
+        cursor.execute("SELECT COALESCE(SUM(amount),0) FROM payments WHERE payment_date BETWEEN ? AND ?", (start.strftime("%Y-%m-%d"), end.strftime("%Y-%m-%d")))
+        months.append(start.strftime("%b %Y"))
+        rev_by_month.append(cursor.fetchone()[0] or 0)
+    # plan distribution
+    cursor.execute("SELECT plan_name, COUNT(*) FROM members GROUP BY plan_name ORDER BY COUNT(*) DESC")
+    plan_dist = cursor.fetchall()
+    # fee status counts
+    cursor.execute("SELECT fee_status, COUNT(*) FROM members GROUP BY fee_status")
+    fee_dist = cursor.fetchall()
+    # attendance last 7 days total
+    week_start = (datetime.today() - timedelta(days=6)).strftime("%Y-%m-%d")
+    cursor.execute("SELECT COUNT(*) FROM attendance WHERE attendance_date BETWEEN ? AND ?", (week_start, today))
+    week_attendance = cursor.fetchone()[0] or 0
+    # total revenue
+    cursor.execute("SELECT COALESCE(SUM(amount),0) FROM payments")
+    total_revenue = cursor.fetchone()[0] or 0
+    cursor.execute("SELECT COUNT(*) FROM members")
+    total_members = cursor.fetchone()[0] or 0
+    cursor.execute("SELECT COUNT(*) FROM members WHERE expiry_date >= ?", (today,))
+    active_members = cursor.fetchone()[0] or 0
+    cursor.execute("SELECT COUNT(*) FROM inquiries")
+    total_leads = cursor.fetchone()[0] or 0
+    conn.close()
+    import json as _json
+    return render_template("reports.html", months=_json.dumps(months), rev_by_month=_json.dumps(rev_by_month), plan_dist=plan_dist, fee_dist=fee_dist, week_attendance=week_attendance, total_revenue=total_revenue, total_members=total_members, active_members=active_members, total_leads=total_leads)
+
+
+@app.route("/import/members", methods=["GET", "POST"])
+@login_required("admin")
+@owner_required
+def import_members():
+    if request.method == "POST":
+        file = request.files.get("file")
+        if not file:
+            flash("No file uploaded.", "error")
+            return redirect("/import/members")
+        import csv, io
+        try:
+            text = file.read().decode("utf-8-sig")
+        except Exception:
+            flash("Could not read file.", "error")
+            return redirect("/import/members")
+        reader = csv.DictReader(io.StringIO(text))
+        conn = connect_db()
+        cursor = conn.cursor()
+        count = 0
+        for row in reader:
+            name = (row.get("name") or "").strip()
+            phone = (row.get("phone") or "").strip()
+            plan = (row.get("plan_name") or row.get("plan") or "Basic (1 month)").strip()
+            start = (row.get("start_date") or datetime.today().strftime("%Y-%m-%d")).strip()
+            if not name or not phone:
+                continue
+            try:
+                fee = int(row.get("fee_amount") or 0)
+            except ValueError:
+                fee = 0
+            create_member(cursor, name, phone, plan, start, row.get("fee_status") or "paid", None, fee)
+            count += 1
+        conn.commit()
+        conn.close()
+        log_action("import_members", entity_type="members", after={"count": count})
+        flash(f"Imported {count} members.", "success")
+        return redirect("/members")
+    return render_template("import_members.html")
+
+
 @app.route("/export/<entity>")
 @login_required("admin")
 @owner_required

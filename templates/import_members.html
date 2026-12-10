@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Import Members{% endblock %}
+{% block eyebrow %}Bulk Import{% endblock %}
+{% block heading %}IMPORT MEMBERS{% endblock %}
+{% block description %}Upload a CSV file to bulk-import members.{% endblock %}
+{% block content %}
+<div class="panel">
+  <p class="note">CSV columns: <span class="mono">name, phone, plan_name, start_date, fee_status, fee_amount</span>. Only name and phone are required.</p>
+  <form method="POST" enctype="multipart/form-data">
+    <div class="field">
+      <label>CSV File</label>
+      <input type="file" name="file" accept=".csv" required>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit"><i class="fa-solid fa-upload"></i> Import</button>
+      <a class="btn btn-ghost" href="/members"><i class="fa-solid fa-arrow-left"></i> Back</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

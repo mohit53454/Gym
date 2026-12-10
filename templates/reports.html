@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Reports{% endblock %}
+{% block extra_head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer></script>
+{% endblock %}
+{% block eyebrow %}Analytics{% endblock %}
+{% block heading %}REPORTS{% endblock %}
+{% block description %}Revenue, membership and attendance insights.{% endblock %}
+{% block actions %}
+<a class="btn btn-ghost" href="/export/payments"><i class="fa-solid fa-file-csv"></i> Export Payments</a>
+<a class="btn btn-ghost" href="/export/members"><i class="fa-solid fa-file-csv"></i> Export Members</a>
+{% endblock %}
+{% block content %}
+<div class="stats-grid" style="margin-bottom:18px;">
+  <div class="stat-card"><div class="icon"><i class="fa-solid fa-users"></i></div><div class="label">Total Members</div><div class="value accent">{{ total_members }}</div><div class="hint">Active: {{ active_members }}</div></div>
+  <div class="stat-card"><div class="icon"><i class="fa-solid fa-user-plus"></i></div><div class="label">Total Leads</div><div class="value accent">{{ total_leads }}</div></div>
+  <div class="stat-card"><div class="icon"><i class="fa-solid fa-vault"></i></div><div class="label">Total Revenue</div><div class="value accent">Rs {{ total_revenue }}</div></div>
+  <div class="stat-card"><div class="icon"><i class="fa-solid fa-clipboard-check"></i></div><div class="label">Check-ins (7d)</div><div class="value accent">{{ week_attendance }}</div></div>
+</div>
+
+<div class="grid-2 section">
+  <section class="panel">
+    <div class="section-title"><h3>Revenue by Month</h3><p>Last 6 months</p></div>
+    <canvas id="revChart" height="180"></canvas>
+  </section>
+  <section class="panel">
+    <div class="section-title"><h3>Plan Distribution</h3></div>
+    <div class="table-wrap"><table><thead><tr><th>Plan</th><th>Members</th></tr></thead><tbody>
+      {% for p in plan_dist %}<tr><td>{{ p[0] or 'Unknown' }}</td><td>{{ p[1] }}</td></tr>{% endfor %}
+    </tbody></table></div>
+    <div class="section-title" style="margin-top:14px;"><h3>Fee Status</h3></div>
+    <div class="table-wrap"><table><thead><tr><th>Status</th><th>Members</th></tr></thead><tbody>
+      {% for f in fee_dist %}<tr><td>{{ f[0] }}</td><td>{{ f[1] }}</td></tr>{% endfor %}
+    </tbody></table></div>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  window.addEventListener("load", function () {
+    if (!window.Chart) return;
+    const el = document.getElementById("revChart");
+    if (!el) return;
+    new Chart(el, { type: "bar", data: { labels: {{ months }}, datasets: [{ label: "Revenue (Rs)", data: {{ rev_by_month }}, backgroundColor: "rgba(225,29,72,0.7)", borderRadius: 6 }] }, options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { color: "#a3a3a3" }, grid: { color: "rgba(255,255,255,0.06)" } }, x: { ticks: { color: "#a3a3a3" }, grid: { display: false } } } } });
+  });
+</script>
+{% endblock %}

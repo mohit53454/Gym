@@ -431,6 +431,7 @@
       <a href="/notifications" class="{% if request.path.startswith('/notifications') %}active{% endif %}"><i class="fa-solid fa-inbox"></i> Inbox</a>
       <a href="/admin/customer_accounts" class="{% if request.path.startswith('/admin') %}active{% endif %}"><i class="fa-solid fa-user-gear"></i> Customer accounts</a>
       <a href="/settings" class="{% if request.path.startswith('/settings') %}active{% endif %}"><i class="fa-solid fa-gear"></i> Settings</a>
+      <a href="/reports" class="{% if request.path.startswith('/reports') %}active{% endif %}"><i class="fa-solid fa-chart-line"></i> Reports</a>
       {% else %}
       <a href="/customer" class="{% if request.path.startswith('/customer') %}active{% endif %}"><i class="fa-solid fa-qrcode"></i> Scanner</a>
       {% endif %}
