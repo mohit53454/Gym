@@ -622,5 +622,13 @@
       requestAnimationFrame(tick);
     })();
   </script>
+<div id="cookieBanner" style="position:fixed;bottom:0;left:0;right:0;background:#111;border-top:1px solid var(--border);padding:.8rem 1rem;display:flex;justify-content:space-between;align-items:center;gap:1rem;z-index:9999;font-size:.85rem;">
+  <span style="color:var(--muted);">We use cookies to improve your experience.</span>
+  <div style="display:flex;gap:.5rem;">
+    <button class="btn btn-ghost btn-sm" onclick="document.getElementById('cookieBanner').remove();localStorage.setItem('cookieOk','1');">Decline</button>
+    <button class="btn btn-primary btn-sm" onclick="document.getElementById('cookieBanner').remove();localStorage.setItem('cookieOk','1');">Accept</button>
+  </div>
+</div>
+<script>if(localStorage.getItem('cookieOk')){var b=document.getElementById('cookieBanner');if(b)b.remove();}</script>
 </body>
 </html>
