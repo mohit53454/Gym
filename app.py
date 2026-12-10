@@ -315,6 +315,7 @@ def initialize_database():
                 cursor.execute("ALTER TABLE customer_users ADD COLUMN member_id INTEGER")
             cursor.execute("CREATE TABLE IF NOT EXISTS audit_log(id BIGSERIAL PRIMARY KEY,actor_id INTEGER,actor_role TEXT,action TEXT NOT NULL,entity_type TEXT,entity_id INTEGER,before_json TEXT,after_json TEXT,ip_address TEXT,created_at TEXT)")
             cursor.execute("CREATE TABLE IF NOT EXISTS notifications(id BIGSERIAL PRIMARY KEY,user_id INTEGER NOT NULL,user_role TEXT NOT NULL,title TEXT NOT NULL,body TEXT,notification_type TEXT DEFAULT 'info',read_at TEXT,created_at TEXT)")
+            cursor.execute("CREATE TABLE IF NOT EXISTS appointments(id BIGSERIAL PRIMARY KEY,member_id INTEGER,name TEXT,phone TEXT,appointment_date TEXT,appointment_time TEXT,service TEXT,status TEXT DEFAULT 'scheduled',notes TEXT,created_date TEXT)")
             cursor.execute("INSERT OR IGNORE INTO admin_users(username, password_hash, full_name, created_date) VALUES(%s, %s, %s, %s)", ("admin", generate_password_hash("admin123"), "Fit Nation Admin", datetime.today().strftime("%Y-%m-%d")))
             cursor.execute("SELECT id FROM members WHERE member_code IS NULL OR member_code = ''")
             for row in cursor.fetchall():
@@ -367,6 +368,7 @@ def initialize_database():
                 cursor.execute("ALTER TABLE customer_users ADD COLUMN member_id INTEGER")
             cursor.execute("CREATE TABLE IF NOT EXISTS audit_log(id INTEGER PRIMARY KEY AUTOINCREMENT,actor_id INTEGER,actor_role TEXT,action TEXT NOT NULL,entity_type TEXT,entity_id INTEGER,before_json TEXT,after_json TEXT,ip_address TEXT,created_at TEXT)")
             cursor.execute("CREATE TABLE IF NOT EXISTS notifications(id INTEGER PRIMARY KEY AUTOINCREMENT,user_id INTEGER NOT NULL,user_role TEXT NOT NULL,title TEXT NOT NULL,body TEXT,notification_type TEXT DEFAULT 'info',read_at TEXT,created_at TEXT)")
+            cursor.execute("CREATE TABLE IF NOT EXISTS appointments(id INTEGER PRIMARY KEY AUTOINCREMENT,member_id INTEGER,name TEXT,phone TEXT,appointment_date TEXT,appointment_time TEXT,service TEXT,status TEXT DEFAULT 'scheduled',notes TEXT,created_date TEXT)")
             cursor.execute("INSERT OR IGNORE INTO admin_users(username, password_hash, full_name, created_date) VALUES(?, ?, ?, ?)", ("admin", generate_password_hash("admin123"), "Fit Nation Admin", datetime.today().strftime("%Y-%m-%d")))
             cursor.execute("SELECT id FROM members WHERE member_code IS NULL OR member_code = ''")
             for row in cursor.fetchall():
@@ -1068,6 +1070,66 @@ def activate_member(id):
     log_action("activate_member", entity_type="members", entity_id=id)
     flash("Member activated.", "success")
     return redirect("/members")
+
+
+@app.route("/appointments", methods=["GET", "POST"])
+@login_required("admin")
+def appointments():
+    conn = connect_db()
+    cursor = conn.cursor()
+    if request.method == "POST":
+        member_id = request.form.get("member_id") or None
+        name = (request.form.get("name") or "").strip()
+        phone = (request.form.get("phone") or "").strip()
+        date = request.form.get("appointment_date")
+        time = request.form.get("appointment_time")
+        service = (request.form.get("service") or "").strip()
+        notes = (request.form.get("notes") or "").strip()
+        if member_id:
+            cursor.execute("SELECT name, phone FROM members WHERE id=?", (member_id,))
+            m = cursor.fetchone()
+            if m:
+                name = name or m["name"]
+                phone = phone or m["phone"]
+        cursor.execute("""INSERT INTO appointments(member_id, name, phone, appointment_date, appointment_time, service, status, notes, created_date)
+                          VALUES(?,?,?,?,?,?,?,?,?)""", (member_id, name, phone, date, time, service, "scheduled", notes, datetime.today().strftime("%Y-%m-%d")))
+        conn.commit()
+        log_action("create_appointment", entity_type="appointments", entity_id=cursor.lastrowid, after={"name": name, "date": date})
+        flash("Appointment scheduled.", "success")
+        return redirect("/appointments")
+    cursor.execute("SELECT a.*, m.name AS member_name FROM appointments a LEFT JOIN members m ON a.member_id=m.id ORDER BY a.appointment_date, a.appointment_time")
+    appts = cursor.fetchall()
+    cursor.execute("SELECT id, name, phone FROM members ORDER BY name")
+    members = cursor.fetchall()
+    conn.close()
+    today = datetime.today().strftime("%Y-%m-%d")
+    return render_template("appointments.html", appointments=appts, members=members, today=today)
+
+
+@app.route("/complete_appointment/<int:id>")
+@login_required("admin")
+def complete_appointment(id):
+    conn = connect_db()
+    cursor = conn.cursor()
+    cursor.execute("UPDATE appointments SET status='completed' WHERE id=?", (id,))
+    conn.commit()
+    conn.close()
+    log_action("complete_appointment", entity_type="appointments", entity_id=id)
+    flash("Appointment marked complete.", "success")
+    return redirect("/appointments")
+
+
+@app.route("/cancel_appointment/<int:id>")
+@login_required("admin")
+def cancel_appointment(id):
+    conn = connect_db()
+    cursor = conn.cursor()
+    cursor.execute("UPDATE appointments SET status='cancelled' WHERE id=?", (id,))
+    conn.commit()
+    conn.close()
+    log_action("cancel_appointment", entity_type="appointments", entity_id=id)
+    flash("Appointment cancelled.", "info")
+    return redirect("/appointments")
 
 
 @app.route("/renew_member/<int:id>", methods=["GET", "POST"])

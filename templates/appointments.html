@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Appointments{% endblock %}
+{% block eyebrow %}Scheduling{% endblock %}
+{% block heading %}APPOINTMENTS{% endblock %}
+{% block description %}Schedule and track member appointments and consultations.{% endblock %}
+{% block content %}
+<div class="grid-2">
+  <section class="panel">
+    <div class="section-title"><h3>Schedule Appointment</h3></div>
+    <form method="POST">
+      <div class="field">
+        <label>Link to Member (optional)</label>
+        <select name="member_id">
+          <option value="">-- Walk-in / New --</option>
+          {% for m in members %}<option value="{{ m['id'] }}">{{ m['name'] }} ({{ m['phone'] }})</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-grid">
+        <div class="field"><label>Name</label><input type="text" name="name"></div>
+        <div class="field"><label>Phone</label><input type="text" name="phone"></div>
+      </div>
+      <div class="form-grid">
+        <div class="field"><label>Date</label><input type="date" name="appointment_date" value="{{ today }}" required></div>
+        <div class="field"><label>Time</label><input type="time" name="appointment_time" required></div>
+      </div>
+      <div class="field"><label>Service</label><input type="text" name="service" placeholder="Consultation, PT session, assessment..."></div>
+      <div class="field"><label>Notes</label><textarea name="notes"></textarea></div>
+      <div class="form-actions">
+        <button class="btn btn-primary" type="submit"><i class="fa-solid fa-calendar-plus"></i> Schedule</button>
+      </div>
+    </form>
+  </section>
+  <section class="panel">
+    <div class="section-title"><h3>Upcoming & Past</h3></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Date</th><th>Time</th><th>Name</th><th>Service</th><th>Status</th><th>Actions</th></tr></thead>
+        <tbody>
+          {% for a in appointments %}
+          <tr>
+            <td>{{ a['appointment_date'] }}</td>
+            <td>{{ a['appointment_time'] }}</td>
+            <td>{{ a['name'] }}{% if a['member_name'] %} <span class="badge badge-muted">Member</span>{% endif %}</td>
+            <td>{{ a['service'] or '-' }}</td>
+            <td><span class="badge {% if a['status']=='completed' %}badge-success{% elif a['status']=='cancelled' %}badge-danger{% else %}badge-warning{% endif %}">{{ a['status'] }}</span></td>
+            <td>
+              {% if a['status']=='scheduled' %}
+              <a class="btn btn-ghost btn-sm" href="/complete_appointment/{{ a['id'] }}"><i class="fa-solid fa-check"></i></a>
+              <a class="btn btn-ghost btn-sm" href="/cancel_appointment/{{ a['id'] }}" onclick="return confirm('Cancel?');"><i class="fa-solid fa-xmark"></i></a>
+              {% endif %}
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="6" class="empty">No appointments yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+{% endblock %}
