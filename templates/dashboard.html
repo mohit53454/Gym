@@ -1,5 +1,8 @@
 {% extends "base.html" %}
 {% block title %}Dashboard{% endblock %}
+{% block extra_head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer></script>
+{% endblock %}
 {% block eyebrow %}Command Center{% endblock %}
 {% block heading %}DASHBOARD{% endblock %}
 {% block description %}Track leads, members, payments and renewals. Act before they expire.{% endblock %}
@@ -18,9 +21,9 @@
   </div>
   <div class="stat-card">
     <div class="icon"><i class="fa-solid fa-user-plus"></i></div>
-    <div class="label">Active Leads</div>
+    <div class="label">Open Leads</div>
     <div class="value accent">{{ total_inquiries }}</div>
-    <div class="hint">Inquiries not yet converted</div>
+    <div class="hint">Need follow-up or conversion</div>
   </div>
   <div class="stat-card">
     <div class="icon"><i class="fa-solid fa-indian-rupee-sign"></i></div>
@@ -35,10 +38,10 @@
     <div class="hint">Last month: Rs {{ last_month_revenue }}</div>
   </div>
   <div class="stat-card">
-    <div class="icon"><i class="fa-solid fa-mobile-screen-button"></i></div>
-    <div class="label">Customer Accounts</div>
-    <div class="value accent">{{ active_customer_users }}</div>
-    <div class="hint">Members with login access</div>
+    <div class="icon"><i class="fa-solid fa-clipboard-check"></i></div>
+    <div class="label">Check-ins Today</div>
+    <div class="value accent">{{ today_attendance }}</div>
+    <div class="hint">Attendance recorded today</div>
   </div>
 </div>
 
@@ -151,4 +154,53 @@
     </div>
   </section>
 </div>
+
+<div class="grid-2 section">
+  <section class="panel">
+    <div class="section-title"><div><h3>New Members</h3><p>Last 7 days</p></div></div>
+    <canvas id="membersChart" height="150"></canvas>
+  </section>
+  <section class="panel">
+    <div class="section-title"><div><h3>Check-ins</h3><p>Last 7 days</p></div></div>
+    <canvas id="attendanceChart" height="150"></canvas>
+  </section>
+</div>
+
+<div class="section panel">
+  <div class="section-title"><div><h3>Follow-ups Due</h3><p>Leads with a follow-up date today or overdue</p></div><a class="btn btn-ghost btn-sm" href="/inquiries"><i class="fa-solid fa-arrow-right"></i> All leads</a></div>
+  <div class="action-list">
+    {% if followups_due %}
+    {% for lead in followups_due %}
+    <div class="action-item">
+      <div class="meta">
+        <div class="title">{{ lead['name'] }}</div>
+        <div class="sub">{{ lead['plan_interest'] }} &middot; Due {{ lead['follow_up_date'] }} &middot; {{ lead['phone'] }}</div>
+      </div>
+      <div class="right">
+        <span class="badge {% if lead['follow_up_date'] < today %}expired{% else %}warning{% endif %}">{% if lead['follow_up_date'] < today %}Overdue{% else %}Today{% endif %}</span>
+        <a class="btn btn-ghost btn-sm" href="/lead/{{ lead['id'] }}"><i class="fa-solid fa-eye"></i></a>
+      </div>
+    </div>
+    {% endfor %}
+    {% else %}
+    <div class="empty-state" style="padding:24px 12px;">
+      <div class="icon"><i class="fa-solid fa-circle-check"></i></div>
+      <h3>No follow-ups due</h3>
+      <p>You are all caught up on lead follow-ups.</p>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  window.addEventListener("load", function () {
+    if (!window.Chart) return;
+    const labels = {{ chart_labels }};
+    const nm = document.getElementById("membersChart");
+    if (nm) new Chart(nm, { type: "line", data: { labels, datasets: [{ label: "New members", data: {{ new_members_series }}, borderColor: "#fb7185", backgroundColor: "rgba(225,29,72,0.18)", fill: true, tension: 0.35 }] }, options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { color: "#a3a3a3" }, grid: { color: "rgba(255,255,255,0.06)" } }, x: { ticks: { color: "#a3a3a3" }, grid: { display: false } } } } });
+    const at = document.getElementById("attendanceChart");
+    if (at) new Chart(at, { type: "bar", data: { labels, datasets: [{ label: "Check-ins", data: {{ attendance_series }}, backgroundColor: "rgba(225,29,72,0.7)", borderRadius: 6 }] }, options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { color: "#a3a3a3" }, grid: { color: "rgba(255,255,255,0.06)" } }, x: { ticks: { color: "#a3a3a3" }, grid: { display: false } } } } });
+  });
+</script>
 {% endblock %}

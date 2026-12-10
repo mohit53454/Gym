@@ -267,6 +267,10 @@ def initialize_database():
             cursor.execute("CREATE TABLE IF NOT EXISTS members(id BIGSERIAL PRIMARY KEY,name TEXT NOT NULL,phone TEXT NOT NULL,plan_duration INTEGER,plan_name TEXT,start_date TEXT NOT NULL,expiry_date TEXT NOT NULL,fee_status TEXT DEFAULT 'paid',created_date TEXT,trainer_id INTEGER)")
             if not column_exists(cursor, "members", "member_code"):
                 cursor.execute("ALTER TABLE members ADD COLUMN member_code TEXT")
+            if not column_exists(cursor, "members", "notes"):
+                cursor.execute("ALTER TABLE members ADD COLUMN notes TEXT")
+            if not column_exists(cursor, "admin_users", "admin_role"):
+                cursor.execute("ALTER TABLE admin_users ADD COLUMN admin_role TEXT DEFAULT 'owner'")
             cursor.execute("CREATE TABLE IF NOT EXISTS payments(id BIGSERIAL PRIMARY KEY,member_id INTEGER NOT NULL,amount INTEGER NOT NULL,payment_date TEXT NOT NULL,payment_type TEXT DEFAULT 'monthly')")
             cursor.execute("CREATE TABLE IF NOT EXISTS renewal_reminders(id BIGSERIAL PRIMARY KEY,member_id INTEGER NOT NULL,reminder_date TEXT,message_sent INTEGER DEFAULT 0,reminder_type TEXT,created_date TEXT)")
             cursor.execute("CREATE TABLE IF NOT EXISTS attendance(id BIGSERIAL PRIMARY KEY,member_id INTEGER NOT NULL,attendance_date TEXT NOT NULL,check_in_time TEXT,check_out_time TEXT)")
@@ -309,6 +313,10 @@ def initialize_database():
             cursor.execute("CREATE TABLE IF NOT EXISTS members(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,phone TEXT NOT NULL,plan_duration INTEGER,plan_name TEXT,start_date TEXT NOT NULL,expiry_date TEXT NOT NULL,fee_status TEXT DEFAULT 'paid',created_date TEXT,trainer_id INTEGER)")
             if not column_exists(cursor, "members", "member_code"):
                 cursor.execute("ALTER TABLE members ADD COLUMN member_code TEXT")
+            if not column_exists(cursor, "members", "notes"):
+                cursor.execute("ALTER TABLE members ADD COLUMN notes TEXT")
+            if not column_exists(cursor, "admin_users", "admin_role"):
+                cursor.execute("ALTER TABLE admin_users ADD COLUMN admin_role TEXT DEFAULT 'owner'")
             cursor.execute("CREATE TABLE IF NOT EXISTS payments(id INTEGER PRIMARY KEY AUTOINCREMENT,member_id INTEGER NOT NULL,amount INTEGER NOT NULL,payment_date TEXT NOT NULL,payment_type TEXT DEFAULT 'monthly')")
             cursor.execute("CREATE TABLE IF NOT EXISTS renewal_reminders(id INTEGER PRIMARY KEY AUTOINCREMENT,member_id INTEGER NOT NULL,reminder_date TEXT,message_sent INTEGER DEFAULT 0,reminder_type TEXT,created_date TEXT)")
             cursor.execute("CREATE TABLE IF NOT EXISTS attendance(id INTEGER PRIMARY KEY AUTOINCREMENT,member_id INTEGER NOT NULL,attendance_date TEXT NOT NULL,check_in_time TEXT,check_out_time TEXT)")
@@ -345,6 +353,16 @@ def login_required(role=None):
     return decorator
 
 
+def owner_required(view):
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        if session.get("admin_role") != "owner":
+            flash("This action requires owner access.", "error")
+            return redirect(url_for("dashboard"))
+        return view(*args, **kwargs)
+    return wrapped
+
+
 def log_action(action, entity_type=None, entity_id=None, after=None):
     try:
         conn = connect_db()
@@ -355,6 +373,35 @@ def log_action(action, entity_type=None, entity_id=None, after=None):
              json.dumps(after) if after is not None else None, request.remote_addr,
              datetime.now().strftime("%Y-%m-%d %H:%M:%S")),
         )
+        conn.commit()
+        conn.close()
+    except Exception:
+        pass
+
+
+def generate_notifications(user_id):
+    try:
+        conn = connect_db()
+        cursor = conn.cursor()
+        today = datetime.today().strftime("%Y-%m-%d")
+        tomorrow = (datetime.today() + timedelta(days=1)).strftime("%Y-%m-%d")
+        items = []
+        cursor.execute("SELECT name, expiry_date FROM members WHERE expiry_date = ?", (today,))
+        for r in cursor.fetchall():
+            items.append((f"Membership expires today: {r['name']}", f"{r['name']}'s membership expires today ({r['expiry_date']}). Renew now.", "warning"))
+        cursor.execute("SELECT name, expiry_date FROM members WHERE expiry_date = ?", (tomorrow,))
+        for r in cursor.fetchall():
+            items.append((f"Membership expires tomorrow: {r['name']}", f"{r['name']}'s membership expires tomorrow ({r['expiry_date']}).", "info"))
+        cursor.execute("SELECT name, expiry_date FROM members WHERE expiry_date < ?", (today,))
+        for r in cursor.fetchall():
+            items.append((f"Expired membership: {r['name']}", f"{r['name']}'s membership expired on {r['expiry_date']}.", "danger"))
+        cursor.execute("SELECT name, follow_up_date FROM inquiries WHERE follow_up_date IS NOT NULL AND follow_up_date != '' AND follow_up_date <= ? AND status NOT IN ('converted','lost','closed')", (today,))
+        for r in cursor.fetchall():
+            items.append((f"Follow-up due: {r['name']}", f"Follow-up for {r['name']} was due {r['follow_up_date']}.", "info"))
+        for title, body, ntype in items:
+            cursor.execute("SELECT COUNT(*) FROM notifications WHERE user_id=? AND user_role='admin' AND title=? AND read_at IS NULL", (user_id, title))
+            if cursor.fetchone()[0] == 0:
+                cursor.execute("INSERT INTO notifications(user_id, user_role, title, body, notification_type, created_at) VALUES(?,?,?,?,?,?)", (user_id, "admin", title, body, ntype, datetime.now().strftime("%Y-%m-%d %H:%M:%S")))
         conn.commit()
         conn.close()
     except Exception:
@@ -407,7 +454,7 @@ def reminder_message(member, message_type):
 
 @app.context_processor
 def inject_layout_context():
-    return {"current_user": get_current_user(), "current_role": session.get("role")}
+    return {"current_user": get_current_user(), "current_role": session.get("role"), "session_admin_role": session.get("admin_role")}
 
 
 @app.route("/")
@@ -437,6 +484,10 @@ def login():
             session.clear()
             session["user_id"] = admin["id"]
             session["role"] = "admin"
+            try:
+                session["admin_role"] = admin["admin_role"] or "owner"
+            except Exception:
+                session["admin_role"] = "owner"
             flash("Admin login successful.", "success")
             return redirect(url_for("dashboard"))
         flash("Invalid admin username or password.", "error")
@@ -498,9 +549,9 @@ def dashboard():
     cursor = conn.cursor()
     today = datetime.today().strftime("%Y-%m-%d")
     next7 = (datetime.today() + timedelta(days=7)).strftime("%Y-%m-%d")
-    cursor.execute("SELECT * FROM inquiries WHERE expected_join_date BETWEEN ? AND ? AND status='active' ORDER BY expected_join_date ASC", (today, next7))
+    cursor.execute("SELECT * FROM inquiries WHERE expected_join_date BETWEEN ? AND ? AND status NOT IN ('converted','lost','closed') ORDER BY expected_join_date ASC", (today, next7))
     hot_inquiries = cursor.fetchall()
-    cursor.execute("SELECT COUNT(*) FROM inquiries WHERE status='active'")
+    cursor.execute("SELECT COUNT(*) FROM inquiries WHERE status NOT IN ('converted','lost','closed')")
     total_inquiries = cursor.fetchone()[0]
     cursor.execute("SELECT COUNT(*) FROM members WHERE expiry_date >= ?", (today,))
     active_members = cursor.fetchone()[0]
@@ -521,8 +572,27 @@ def dashboard():
     last_month_revenue = cursor.fetchone()[0] or 0
     cursor.execute("SELECT COUNT(*) FROM customer_users WHERE status='active'")
     active_customer_users = cursor.fetchone()[0]
+    generate_notifications(session.get("user_id"))
+    # Charts: last 7 days members & attendance
+    chart_labels = []
+    new_members_series = []
+    attendance_series = []
+    for i in range(6, -1, -1):
+        d = (datetime.today() - timedelta(days=i)).strftime("%Y-%m-%d")
+        chart_labels.append((datetime.today() - timedelta(days=i)).strftime("%d %b"))
+        cursor.execute("SELECT COUNT(*) FROM members WHERE created_date=?", (d,))
+        new_members_series.append(cursor.fetchone()[0] or 0)
+        cursor.execute("SELECT COUNT(*) FROM attendance WHERE attendance_date=?", (d,))
+        attendance_series.append(cursor.fetchone()[0] or 0)
+    # Follow-ups due today or overdue
+    cursor.execute("SELECT * FROM inquiries WHERE follow_up_date IS NOT NULL AND follow_up_date != '' AND follow_up_date <= ? AND status NOT IN ('converted','lost','closed') ORDER BY follow_up_date ASC LIMIT 20", (today,))
+    followups_due = cursor.fetchall()
+    # Today's attendance count
+    cursor.execute("SELECT COUNT(*) FROM attendance WHERE attendance_date=?", (today,))
+    today_attendance = cursor.fetchone()[0]
     conn.close()
-    return render_template("dashboard.html", hot_inquiries=hot_inquiries, total_inquiries=total_inquiries, active_members=active_members, expiry_soon=expiry_soon, expired_members=expired_members, revenue=revenue, month_revenue=month_revenue, last_month_revenue=last_month_revenue, active_customer_users=active_customer_users)
+    import json as _json
+    return render_template("dashboard.html", hot_inquiries=hot_inquiries, total_inquiries=total_inquiries, active_members=active_members, expiry_soon=expiry_soon, expired_members=expired_members, revenue=revenue, month_revenue=month_revenue, last_month_revenue=last_month_revenue, active_customer_users=active_customer_users, followups_due=followups_due, today_attendance=today_attendance, today=today, chart_labels=_json.dumps(chart_labels), new_members_series=_json.dumps(new_members_series), attendance_series=_json.dumps(attendance_series))
 
 
 @app.route("/inquiries")
@@ -817,6 +887,18 @@ def add_trainer():
     return render_template("add_trainer.html")
 
 
+@app.route("/deactivate_trainer/<int:id>")
+@login_required("admin")
+def deactivate_trainer(id):
+    conn = connect_db()
+    cursor = conn.cursor()
+    cursor.execute("UPDATE trainers SET status='inactive' WHERE id=?", (id,))
+    conn.commit()
+    conn.close()
+    log_action("deactivate_trainer", entity_type="trainers", entity_id=id)
+    return redirect("/trainers")
+
+
 @app.route("/new_member", methods=["GET", "POST"])
 @login_required("admin")
 def new_member():
@@ -880,6 +962,20 @@ def member_detail(id):
     return render_template("member_detail.html", member=member, days_left=days_left)
 
 
+@app.route("/member/<int:id>/notes", methods=["POST"])
+@login_required("admin")
+def member_notes(id):
+    notes = request.form.get("notes", "").strip()
+    conn = connect_db()
+    cursor = conn.cursor()
+    cursor.execute("UPDATE members SET notes=? WHERE id=?", (notes, id))
+    conn.commit()
+    conn.close()
+    log_action("update_member_notes", entity_type="members", entity_id=id)
+    flash("Notes saved.", "success")
+    return redirect(f"/member/{id}")
+
+
 @app.route("/renew_member/<int:id>", methods=["GET", "POST"])
 @login_required("admin")
 def renew_member(id):
@@ -915,12 +1011,13 @@ def attendance():
     conn = connect_db()
     cursor = conn.cursor()
     today = datetime.today().strftime("%Y-%m-%d")
-    cursor.execute("SELECT a.*, m.name, m.member_code FROM attendance a JOIN members m ON a.member_id = m.id ORDER BY attendance_date DESC, check_in_time DESC")
+    day = request.args.get("date", today).strip() or today
+    cursor.execute("SELECT a.*, m.name, m.member_code FROM attendance a JOIN members m ON a.member_id = m.id WHERE a.attendance_date=? ORDER BY check_in_time DESC, a.id DESC", (day,))
     attendance_records = cursor.fetchall()
     cursor.execute("SELECT COUNT(*) FROM attendance WHERE attendance_date = ?", (today,))
     today_count = cursor.fetchone()[0]
     conn.close()
-    return render_template("attendance.html", attendance_records=attendance_records, today=today, today_count=today_count)
+    return render_template("attendance.html", attendance_records=attendance_records, today=today, day=day, today_count=today_count)
 
 
 @app.route("/record_attendance/<int:member_id>", methods=["GET", "POST"])
@@ -953,6 +1050,17 @@ def record_attendance(member_id):
         return redirect("/attendance")
     conn.close()
     return render_template("record_attendance.html", member=member, today=datetime.today().strftime("%Y-%m-%d"))
+
+
+@app.route("/checkout/<int:attendance_id>")
+@login_required("admin")
+def checkout(attendance_id):
+    conn = connect_db()
+    cursor = conn.cursor()
+    cursor.execute("UPDATE attendance SET check_out_time=? WHERE id=? AND check_out_time IS NULL", (datetime.now().strftime("%H:%M"), attendance_id))
+    conn.commit()
+    conn.close()
+    return redirect("/attendance")
 
 
 @app.route("/payments")
@@ -1132,6 +1240,7 @@ def whatsapp(member_id, message_type):
 
 @app.route("/admin/customer_accounts", methods=["GET", "POST"])
 @login_required("admin")
+@owner_required
 def customer_accounts():
     conn = connect_db()
     cursor = conn.cursor()
@@ -1210,6 +1319,7 @@ def customer_scan():
 
 @app.route("/audit_log")
 @login_required("admin")
+@owner_required
 def audit_log_view():
     action_filter = request.args.get("action", "").strip()
     entity_filter = request.args.get("entity", "").strip()
@@ -1282,8 +1392,50 @@ def receipt(payment_id):
     return render_template("receipt.html", payment=payment)
 
 
+@app.route("/settings", methods=["GET", "POST"])
+@login_required("admin")
+def settings():
+    conn = connect_db()
+    cursor = conn.cursor()
+    if request.method == "POST":
+        action = request.form.get("action", "").strip()
+        if action == "change_password":
+            current = request.form.get("current_password", "")
+            newpw = request.form.get("new_password", "")
+            if len(newpw) < 4:
+                flash("New password must be at least 4 characters.", "error")
+            else:
+                cursor.execute("SELECT * FROM admin_users WHERE id=?", (session.get("user_id"),))
+                me = cursor.fetchone()
+                if me and check_password_hash(me["password_hash"], current):
+                    cursor.execute("UPDATE admin_users SET password_hash=? WHERE id=?", (generate_password_hash(newpw), session.get("user_id")))
+                    conn.commit()
+                    flash("Password updated.", "success")
+                else:
+                    flash("Current password is incorrect.", "error")
+        elif action == "create_admin" and session.get("admin_role") == "owner":
+            full_name = request.form.get("full_name", "").strip()
+            username = request.form.get("username", "").strip()
+            password = request.form.get("password", "")
+            role = request.form.get("role", "staff").strip() or "staff"
+            if full_name and username and len(password) >= 4:
+                try:
+                    cursor.execute("INSERT INTO admin_users(username, password_hash, full_name, admin_role, created_date) VALUES(?, ?, ?, ?, ?)", (username, generate_password_hash(password), full_name, role, datetime.today().strftime("%Y-%m-%d")))
+                    conn.commit()
+                    flash("Admin user created.", "success")
+                except DB_INTEGRITY_ERRORS:
+                    flash("Username already exists.", "error")
+            else:
+                flash("Fill all fields; password min 4 chars.", "error")
+    cursor.execute("SELECT id, username, full_name, admin_role, created_date FROM admin_users ORDER BY id")
+    admins = cursor.fetchall()
+    conn.close()
+    return render_template("settings.html", admins=admins)
+
+
 @app.route("/export/<entity>")
 @login_required("admin")
+@owner_required
 def export_data(entity):
     import csv
     import io

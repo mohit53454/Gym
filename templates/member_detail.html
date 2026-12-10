@@ -40,6 +40,18 @@
     {% endif %}
   </section>
 </div>
+
+<section class="panel section">
+  <div class="section-title"><div><h3>Member Notes</h3><p>Internal notes about this member</p></div></div>
+  <form method="POST" action="/member/{{ member['id'] }}/notes">
+    <div class="field">
+      <textarea name="notes" rows="4" placeholder="Allergies, preferences, injuries, goals...">{{ member['notes'] or '' }}</textarea>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-primary btn-sm" type="submit"><i class="fa-solid fa-floppy-disk"></i> Save Notes</button>
+    </div>
+  </form>
+</section>
 {% endblock %}
 {% block scripts %}
 <script>

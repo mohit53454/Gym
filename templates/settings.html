@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% block eyebrow %}Account{% endblock %}
+{% block heading %}SETTINGS{% endblock %}
+{% block description %}Manage your password and admin users.{% endblock %}
+{% block content %}
+<div class="grid-2">
+  <section class="panel">
+    <div class="section-title"><h3>Change Password</h3></div>
+    <form method="POST">
+      <input type="hidden" name="action" value="change_password">
+      <div class="field"><label>Current Password</label><input type="password" name="current_password" required></div>
+      <div class="field"><label>New Password</label><input type="password" name="new_password" required></div>
+      <div class="form-actions"><button class="btn btn-primary" type="submit"><i class="fa-solid fa-key"></i> Update</button></div>
+    </form>
+  </section>
+  {% if current_role == 'admin' and session_admin_role == 'owner' %}
+  <section class="panel">
+    <div class="section-title"><h3>Create Admin User</h3></div>
+    <form method="POST">
+      <input type="hidden" name="action" value="create_admin">
+      <div class="field"><label>Full Name</label><input type="text" name="full_name" required></div>
+      <div class="field"><label>Username</label><input type="text" name="username" required></div>
+      <div class="field"><label>Password</label><input type="password" name="password" required></div>
+      <div class="field"><label>Role</label>
+        <select name="role">
+          <option value="staff">Staff</option>
+          <option value="owner">Owner</option>
+        </select>
+      </div>
+      <div class="form-actions"><button class="btn btn-primary" type="submit"><i class="fa-solid fa-user-plus"></i> Create</button></div>
+    </form>
+  </section>
+  {% endif %}
+</div>
+
+<div class="section panel table-wrap">
+  <div class="section-title"><div><h3>Admin Users</h3></div></div>
+  <table>
+    <thead><tr><th>Username</th><th>Name</th><th>Role</th><th>Created</th></tr></thead>
+    <tbody>
+      {% for a in admins %}
+      <tr>
+        <td><strong>{{ a['username'] }}</strong></td>
+        <td>{{ a['full_name'] }}</td>
+        <td><span class="badge info">{{ a['admin_role'] or 'owner' }}</span></td>
+        <td>{{ a['created_date'] }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
