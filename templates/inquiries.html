@@ -16,15 +16,22 @@
   </div>
 </section>
 
+<div class="panel" style="margin-bottom:16px;">
+  <div class="field">
+    <label>Search leads</label>
+    <input type="text" id="leadSearch" placeholder="Name, phone, plan..." oninput="filterLeads()">
+  </div>
+</div>
+
 <div class="section panel table-wrap">
   {% if inquiries %}
-  <table>
+  <table id="inquiriesTable">
     <thead>
       <tr><th>Name</th><th>Phone</th><th>Plan</th><th>Expected Join</th><th>Status</th><th>Action</th></tr>
     </thead>
     <tbody>
       {% for inquiry in inquiries %}
-      <tr>
+      <tr data-name="{{ inquiry['name']|lower }}" data-phone="{{ inquiry['phone'] }}" data-plan="{{ inquiry['plan_interest']|lower }}">
         <td><strong>{{ inquiry['name'] }}</strong></td>
         <td>{{ inquiry['phone'] }}</td>
         <td>{{ inquiry['plan_interest'] }}</td>
@@ -49,4 +56,15 @@
     </div>
   {% endif %}
 </div>
+{% endblock %}
+{% block scripts %}
+<script>
+  function filterLeads() {
+    const q = (document.getElementById('leadSearch').value || '').toLowerCase().trim();
+    document.querySelectorAll('#inquiriesTable tbody tr').forEach(row => {
+      const hay = (row.dataset.name + ' ' + row.dataset.phone + ' ' + row.dataset.plan);
+      row.style.display = (!q || hay.indexOf(q) !== -1) ? '' : 'none';
+    });
+  }
+</script>
 {% endblock %}

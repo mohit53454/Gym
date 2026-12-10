@@ -1,5 +1,8 @@
 {% extends "base.html" %}
 {% block title %}Payments{% endblock %}
+{% block extra_head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer></script>
+{% endblock %}
 {% block eyebrow %}Revenue{% endblock %}
 {% block heading %}PAYMENTS{% endblock %}
 {% block description %}Track revenue across today, this week, this month and all time.{% endblock %}
@@ -41,6 +44,11 @@
   </div>
 </div>
 
+<div class="section panel">
+  <div class="section-title"><div><h3>Revenue Trend</h3><p>Last 7 days</p></div></div>
+  <canvas id="revenueChart" height="90"></canvas>
+</div>
+
 <div class="section panel table-wrap">
   {% if payments %}
   <table>
@@ -65,4 +73,20 @@
     </div>
   {% endif %}
 </div>
+{% endblock %}
+{% block scripts %}
+<script>
+  window.addEventListener("load", function () {
+    const el = document.getElementById("revenueChart");
+    if (!el || !window.Chart) return;
+    new Chart(el, {
+      type: "bar",
+      data: {
+        labels: {{ daily_labels }},
+        datasets: [{ label: "Revenue (Rs)", data: {{ daily_values }}, backgroundColor: "rgba(225,29,72,0.7)", borderColor: "#f43f5e", borderWidth: 1, borderRadius: 6 }]
+      },
+      options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { color: "#a3a3a3" }, grid: { color: "rgba(255,255,255,0.06)" } }, x: { ticks: { color: "#a3a3a3" }, grid: { display: false } } } }
+    });
+  });
+</script>
 {% endblock %}

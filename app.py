@@ -471,10 +471,16 @@ def dashboard():
     start_of_month = datetime.today().replace(day=1).strftime("%Y-%m-%d")
     cursor.execute("SELECT SUM(amount) FROM payments WHERE payment_date BETWEEN ? AND ?", (start_of_month, today))
     month_revenue = cursor.fetchone()[0] or 0
+    # Last month revenue
+    first_this_month = datetime.today().replace(day=1)
+    last_month_end = first_this_month - timedelta(days=1)
+    last_month_start = last_month_end.replace(day=1)
+    cursor.execute("SELECT SUM(amount) FROM payments WHERE payment_date BETWEEN ? AND ?", (last_month_start.strftime("%Y-%m-%d"), last_month_end.strftime("%Y-%m-%d")))
+    last_month_revenue = cursor.fetchone()[0] or 0
     cursor.execute("SELECT COUNT(*) FROM customer_users WHERE status='active'")
     active_customer_users = cursor.fetchone()[0]
     conn.close()
-    return render_template("dashboard.html", hot_inquiries=hot_inquiries, total_inquiries=total_inquiries, active_members=active_members, expiry_soon=expiry_soon, expired_members=expired_members, revenue=revenue, month_revenue=month_revenue, active_customer_users=active_customer_users)
+    return render_template("dashboard.html", hot_inquiries=hot_inquiries, total_inquiries=total_inquiries, active_members=active_members, expiry_soon=expiry_soon, expired_members=expired_members, revenue=revenue, month_revenue=month_revenue, last_month_revenue=last_month_revenue, active_customer_users=active_customer_users)
 
 
 @app.route("/inquiries")
@@ -492,11 +498,14 @@ def inquiries():
 @login_required("admin")
 def add_inquiry():
     if request.method == "POST":
-        name = request.form["name"]
-        phone = request.form["phone"]
-        plan = request.form["plan"]
-        join_type = request.form["join_type"]
-        join_date = request.form["join_date"]
+        name = request.form.get("name", "").strip()
+        phone = request.form.get("phone", "").strip()
+        plan = request.form.get("plan", "").strip()
+        join_type = request.form.get("join_type", "inquiry").strip()
+        join_date = request.form.get("join_date", "").strip()
+        if not name or not phone or not plan or not join_date:
+            flash("Please fill all required fields.", "error")
+            return render_template("add_inquiry.html")
         conn = connect_db()
         cursor = conn.cursor()
         today = datetime.today().strftime("%Y-%m-%d")
@@ -514,11 +523,14 @@ def add_inquiry():
 @login_required("admin")
 def add_lead():
     if request.method == "POST":
-        name = request.form["name"]
-        phone = request.form["phone"]
-        plan = request.form["plan"]
-        join_date = request.form["join_date"]
-        notes = request.form.get("notes", "")
+        name = request.form.get("name", "").strip()
+        phone = request.form.get("phone", "").strip()
+        plan = request.form.get("plan", "").strip()
+        join_date = request.form.get("join_date", "").strip()
+        notes = request.form.get("notes", "").strip()
+        if not name or not phone or not plan or not join_date:
+            flash("Please fill all required fields.", "error")
+            return render_template("add_lead.html")
         conn = connect_db()
         cursor = conn.cursor()
         today = datetime.today().strftime("%Y-%m-%d")
@@ -589,9 +601,12 @@ def trainers_list():
 @login_required("admin")
 def add_trainer():
     if request.method == "POST":
-        name = request.form["name"]
-        phone = request.form["phone"]
-        specialty = request.form.get("specialty", "General")
+        name = request.form.get("name", "").strip()
+        phone = request.form.get("phone", "").strip()
+        specialty = request.form.get("specialty", "General").strip() or "General"
+        if not name or not phone:
+            flash("Please fill name and phone.", "error")
+            return render_template("add_trainer.html")
         conn = connect_db()
         cursor = conn.cursor()
         cursor.execute("INSERT INTO trainers(name, phone, specialty, status, created_date) VALUES(?, ?, ?, ?, ?)", (name, phone, specialty, "active", datetime.today().strftime("%Y-%m-%d")))
@@ -605,9 +620,22 @@ def add_trainer():
 @login_required("admin")
 def new_member():
     if request.method == "POST":
+        name = request.form.get("name", "").strip()
+        phone = request.form.get("phone", "").strip()
+        plan_name = request.form.get("plan_name", "").strip()
+        start_date = request.form.get("start_date", "").strip()
+        if not name or not phone or not plan_name or not start_date:
+            flash("Please fill all required fields.", "error")
+            # still load trainers for the form
+            conn = connect_db()
+            cursor = conn.cursor()
+            cursor.execute("SELECT id, name FROM trainers WHERE status='active' ORDER BY name")
+            trainers = cursor.fetchall()
+            conn.close()
+            return render_template("new_member.html", trainers=trainers)
         conn = connect_db()
         cursor = conn.cursor()
-        create_member(cursor, request.form["name"], request.form["phone"], request.form["plan_name"], request.form["start_date"], request.form.get("fee_status", "paid"), request.form.get("trainer_id") or None)
+        create_member(cursor, name, phone, plan_name, start_date, request.form.get("fee_status", "paid"), request.form.get("trainer_id") or None)
         conn.commit()
         conn.close()
         return redirect("/members")
@@ -629,7 +657,11 @@ def member_detail(id):
     conn.close()
     if not member:
         return redirect("/members")
-    return render_template("member_detail.html", member=member)
+    try:
+        days_left = (datetime.strptime(member["expiry_date"], "%Y-%m-%d").date() - datetime.today().date()).days
+    except (ValueError, TypeError):
+        days_left = None
+    return render_template("member_detail.html", member=member, days_left=days_left)
 
 
 @app.route("/renew_member/<int:id>", methods=["GET", "POST"])
@@ -643,10 +675,16 @@ def renew_member(id):
         conn.close()
         return redirect("/members")
     if request.method == "POST" and member:
-        new_start_date = request.form["start_date"]
-        fee_status = request.form.get("fee_status", "paid")
-        plan_duration = PLAN_DURATIONS.get(plan_name, 30)
-        new_expiry_date = (datetime.strptime(new_start_date, "%Y-%m-%d") + timedelta(days=plan_duration)).strftime("%Y-%m-%d")
+        plan_name = request.form.get("plan_name", member["plan_name"])
+        new_start_date = request.form.get("start_date", member["start_date"])
+        fee_status = request.form.get("fee_status", member["fee_status"] or "paid")
+        plan_duration = PLAN_DURATIONS.get(plan_name, member["plan_duration"] or 30)
+        try:
+            new_expiry_date = (datetime.strptime(new_start_date, "%Y-%m-%d") + timedelta(days=plan_duration)).strftime("%Y-%m-%d")
+        except (ValueError, TypeError):
+            conn.close()
+            flash("Invalid renewal date.", "error")
+            return redirect(f"/renew_member/{id}")
         cursor.execute("UPDATE members SET plan_name=?, plan_duration=?, start_date=?, expiry_date=?, fee_status=? WHERE id=?", (plan_name, plan_duration, new_start_date, new_expiry_date, fee_status, id))
         conn.commit()
         conn.close()
@@ -679,9 +717,13 @@ def record_attendance(member_id):
         conn.close()
         return redirect("/members")
     if request.method == "POST":
-        attendance_date = request.form["attendance_date"]
-        check_in_time = request.form["check_in_time"]
-        check_out_time = request.form.get("check_out_time")
+        attendance_date = request.form.get("attendance_date", "").strip()
+        check_in_time = request.form.get("check_in_time", "").strip()
+        check_out_time = request.form.get("check_out_time", "").strip() or None
+        if not attendance_date or not check_in_time:
+            conn.close()
+            flash("Please enter date and check-in time.", "error")
+            return redirect(f"/record_attendance/{member_id}")
         cursor.execute("SELECT id FROM attendance WHERE member_id=? AND attendance_date=?", (member_id, attendance_date))
         existing = cursor.fetchone()
         if existing:
@@ -715,8 +757,17 @@ def payments():
     month_revenue = cursor.fetchone()[0] or 0
     cursor.execute("SELECT SUM(amount) FROM payments")
     total_revenue = cursor.fetchone()[0] or 0
+    # Daily revenue for last 7 days for chart
+    daily_labels = []
+    daily_values = []
+    for i in range(6, -1, -1):
+        d = (datetime.today() - timedelta(days=i)).strftime("%Y-%m-%d")
+        cursor.execute("SELECT COALESCE(SUM(amount),0) FROM payments WHERE payment_date=?", (d,))
+        daily_labels.append((datetime.today() - timedelta(days=i)).strftime("%d %b"))
+        daily_values.append(cursor.fetchone()[0] or 0)
     conn.close()
-    return render_template("payments.html", payments=payment_rows, today=today, today_revenue=today_revenue, week_revenue=week_revenue, month_revenue=month_revenue, total_revenue=total_revenue, payment_count=payment_count)
+    import json as _json
+    return render_template("payments.html", payments=payment_rows, today=today, today_revenue=today_revenue, week_revenue=week_revenue, month_revenue=month_revenue, total_revenue=total_revenue, payment_count=payment_count, daily_labels=_json.dumps(daily_labels), daily_values=_json.dumps(daily_values))
 
 
 @app.route("/record_payment/<int:member_id>", methods=["GET", "POST"])
@@ -730,14 +781,21 @@ def record_payment(member_id):
         conn.close()
         return redirect("/members")
     if request.method == "POST":
-        amount = request.form.get("amount")
-        payment_type = request.form.get("payment_type", "membership")
-        payment_date = request.form.get("payment_date")
+        amount = request.form.get("amount", "").strip()
+        payment_type = request.form.get("payment_type", "membership").strip() or "membership"
+        payment_date = request.form.get("payment_date", "").strip()
         if not amount or not payment_date:
             conn.close()
+            flash("Please enter amount and date.", "error")
             return redirect(f"/record_payment/{member_id}")
-        cursor.execute("INSERT INTO payments(member_id, amount, payment_date, payment_type) VALUES(?, ?, ?, ?)", (member_id, int(amount), payment_date, payment_type))
-        if int(amount) > 0:
+        try:
+            amount_int = int(amount)
+        except ValueError:
+            conn.close()
+            flash("Amount must be a number.", "error")
+            return redirect(f"/record_payment/{member_id}")
+        cursor.execute("INSERT INTO payments(member_id, amount, payment_date, payment_type) VALUES(?, ?, ?, ?)", (member_id, amount_int, payment_date, payment_type))
+        if amount_int > 0:
             cursor.execute("UPDATE members SET fee_status='paid' WHERE id=?", (member_id,))
         conn.commit()
         conn.close()
@@ -815,7 +873,13 @@ def set_renewal(member_id):
         conn.close()
         return redirect("/members")
     if request.method == "POST" and member:
-        cursor.execute("INSERT INTO renewal_reminders(member_id, reminder_date, reminder_type, created_date) VALUES(?, ?, ?, ?)", (member_id, request.form["reminder_date"], request.form.get("reminder_type", "followup"), datetime.today().strftime("%Y-%m-%d")))
+        reminder_date = request.form.get("reminder_date", "").strip()
+        reminder_type = request.form.get("reminder_type", "followup").strip() or "followup"
+        if not reminder_date:
+            conn.close()
+            flash("Please enter a reminder date.", "error")
+            return redirect(f"/set_renewal/{member_id}")
+        cursor.execute("INSERT INTO renewal_reminders(member_id, reminder_date, reminder_type, created_date) VALUES(?, ?, ?, ?)", (member_id, reminder_date, reminder_type, datetime.today().strftime("%Y-%m-%d")))
         conn.commit()
         conn.close()
         return redirect("/reminders")
@@ -855,7 +919,9 @@ def customer_accounts():
         full_name = request.form.get("full_name", "").strip()
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
-        if full_name and username and password:
+        if len(password) < 4:
+            flash("Password must be at least 4 characters.", "error")
+        elif full_name and username and password:
             try:
                 cursor.execute("INSERT INTO customer_users(username, password_hash, full_name, status, created_by_admin_id, created_date) VALUES(?, ?, ?, 'active', ?, ?)", (username, generate_password_hash(password), full_name, session.get("user_id"), datetime.today().strftime("%Y-%m-%d")))
                 conn.commit()
@@ -923,12 +989,27 @@ def customer_scan():
 @app.route("/audit_log")
 @login_required("admin")
 def audit_log_view():
+    action_filter = request.args.get("action", "").strip()
+    entity_filter = request.args.get("entity", "").strip()
     conn = connect_db()
     cursor = conn.cursor()
-    cursor.execute("SELECT * FROM audit_log ORDER BY id DESC LIMIT 200")
+    query = "SELECT * FROM audit_log WHERE 1=1"
+    params = []
+    if action_filter:
+        query += " AND action=?"
+        params.append(action_filter)
+    if entity_filter:
+        query += " AND entity_type=?"
+        params.append(entity_filter)
+    query += " ORDER BY id DESC LIMIT 200"
+    cursor.execute(query, tuple(params))
     logs = cursor.fetchall()
+    cursor.execute("SELECT DISTINCT action FROM audit_log ORDER BY action")
+    actions = [r[0] for r in cursor.fetchall() if r[0]]
+    cursor.execute("SELECT DISTINCT entity_type FROM audit_log WHERE entity_type IS NOT NULL ORDER BY entity_type")
+    entities = [r[0] for r in cursor.fetchall() if r[0]]
     conn.close()
-    return render_template("audit_log.html", logs=logs, actions=[], entities=[], action_filter='', entity_filter='')
+    return render_template("audit_log.html", logs=logs, actions=actions, entities=entities, action_filter=action_filter, entity_filter=entity_filter)
 
 
 @app.route("/notifications")
@@ -1002,6 +1083,14 @@ def export_data(entity):
     from flask import Response
     return Response(output.getvalue(), mimetype="text/csv", headers={"Content-Disposition": f"attachment; filename={entity}_export.csv"})
 
+
+@app.errorhandler(404)
+def not_found(_e):
+    return render_template("error.html", code=404, title="Page not found", message="The page you are looking for does not exist or has moved."), 404
+
+@app.errorhandler(500)
+def server_error(_e):
+    return render_template("error.html", code=500, title="Something went wrong", message="An unexpected error occurred. Please try again."), 500
 
 initialize_database()
 

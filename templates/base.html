@@ -327,17 +327,17 @@
       <a class="brand" href="/dashboard"><span class="brand-mark"><i class="fa-solid fa-dumbbell"></i></span>POWER <span>GYM</span></a>
       <nav class="topnav">
         {% if current_role == 'admin' %}
-        <a href="/dashboard"><i class="fa-solid fa-gauge-high"></i> Dashboard</a>
-        <a href="/inquiries"><i class="fa-solid fa-user-plus"></i> Leads</a>
-        <a href="/members"><i class="fa-solid fa-users"></i> Members</a>
-        <a href="/trainers"><i class="fa-solid fa-person-chalkboard"></i> Trainers</a>
-        <a href="/attendance"><i class="fa-solid fa-clipboard-check"></i> Attendance</a>
-        <a href="/payments"><i class="fa-solid fa-indian-rupee-sign"></i> Payments</a>
-        <a href="/reminders"><i class="fa-solid fa-bell"></i> Reminders</a>
-        <a href="/archive"><i class="fa-solid fa-box-archive"></i> Archive</a>
-        <a href="/audit_log"><i class="fa-solid fa-shield-halved"></i> Audit</a>
-        <a href="/notifications"><i class="fa-solid fa-inbox"></i> Inbox</a>
-        <a href="/admin/customer_accounts"><i class="fa-solid fa-user-gear"></i> Customers</a>
+        <a href="/dashboard" class="{% if request.path == '/dashboard' %}active{% endif %}"><i class="fa-solid fa-gauge-high"></i> Dashboard</a>
+        <a href="/inquiries" class="{% if request.path.startswith('/inquiries') or request.path.startswith('/add_lead') or request.path.startswith('/add_inquiry') %}active{% endif %}"><i class="fa-solid fa-user-plus"></i> Leads</a>
+        <a href="/members" class="{% if request.path.startswith('/members') or request.path.startswith('/member/') or request.path.startswith('/new_member') %}active{% endif %}"><i class="fa-solid fa-users"></i> Members</a>
+        <a href="/trainers" class="{% if request.path.startswith('/trainers') or request.path.startswith('/add_trainer') %}active{% endif %}"><i class="fa-solid fa-person-chalkboard"></i> Trainers</a>
+        <a href="/attendance" class="{% if request.path.startswith('/attendance') or request.path.startswith('/record_attendance') %}active{% endif %}"><i class="fa-solid fa-clipboard-check"></i> Attendance</a>
+        <a href="/payments" class="{% if request.path.startswith('/payments') or request.path.startswith('/record_payment') %}active{% endif %}"><i class="fa-solid fa-indian-rupee-sign"></i> Payments</a>
+        <a href="/reminders" class="{% if request.path.startswith('/reminders') %}active{% endif %}"><i class="fa-solid fa-bell"></i> Reminders</a>
+        <a href="/archive" class="{% if request.path.startswith('/archive') %}active{% endif %}"><i class="fa-solid fa-box-archive"></i> Archive</a>
+        <a href="/audit_log" class="{% if request.path.startswith('/audit_log') %}active{% endif %}"><i class="fa-solid fa-shield-halved"></i> Audit</a>
+        <a href="/notifications" class="{% if request.path.startswith('/notifications') %}active{% endif %}"><i class="fa-solid fa-inbox"></i> Inbox</a>
+        <a href="/admin/customer_accounts" class="{% if request.path.startswith('/admin') %}active{% endif %}"><i class="fa-solid fa-user-gear"></i> Customers</a>
         {% else %}
         <a href="/customer"><i class="fa-solid fa-qrcode"></i> Scanner</a>
         {% endif %}

@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}{{ code }} - Power Gym{% endblock %}
+{% block eyebrow %}Error{% endblock %}
+{% block heading %}{{ code }}{% endblock %}
+{% block description %}{{ message }}{% endblock %}
+{% block content %}
+<section class="panel" style="text-align:center; padding:48px 24px;">
+  <div class="empty-state">
+    <div class="icon"><i class="fa-solid fa-triangle-exclamation"></i></div>
+    <h3>{{ title }}</h3>
+    <p>{{ message }}</p>
+    <div class="actions" style="justify-content:center; margin-top:12px;">
+      <a class="btn btn-primary" href="/dashboard"><i class="fa-solid fa-house"></i> Dashboard</a>
+      <a class="btn btn-ghost" href="/login"><i class="fa-solid fa-right-to-bracket"></i> Login</a>
+    </div>
+  </div>
+</section>
+{% endblock %}

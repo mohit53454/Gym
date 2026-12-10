@@ -28,7 +28,7 @@
       <div class="stat-card"><div class="label">Plan</div><div class="value" style="font-size:1.1rem;">{{ member['plan_name'] }}</div></div>
       <div class="stat-card"><div class="label">Duration</div><div class="value" style="font-size:1.1rem;">{{ member['plan_duration'] }} days</div></div>
       <div class="stat-card"><div class="label">Start Date</div><div class="value" style="font-size:1.1rem;">{{ member['start_date'] }}</div></div>
-      <div class="stat-card"><div class="label">Expiry Date</div><div class="value" style="font-size:1.1rem;">{{ member['expiry_date'] }}</div></div>
+      <div class="stat-card"><div class="label">Expiry Date</div><div class="value" style="font-size:1.1rem;">{{ member['expiry_date'] }}{% if days_left is not none %} <span class="badge {% if days_left < 0 %}expired{% elif days_left <= 7 %}warning{% else %}success{% endif %}">{% if days_left < 0 %}Expired {{ -days_left }}d ago{% elif days_left == 0 %}Today{% else %}{{ days_left }}d left{% endif %}</span>{% endif %}</div></div>
       <div class="stat-card"><div class="label">Fee Status</div><div class="value" style="font-size:1.1rem;">{{ member['fee_status']|title }}</div></div>
       <div class="stat-card"><div class="label">Trainer</div><div class="value" style="font-size:1.1rem;">{{ member['trainer_name'] or 'Not assigned' }}</div></div>
     </div>
