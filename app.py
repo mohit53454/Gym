@@ -315,7 +315,7 @@ def initialize_database():
                 cursor.execute("ALTER TABLE customer_users ADD COLUMN member_id INTEGER")
             cursor.execute("CREATE TABLE IF NOT EXISTS audit_log(id BIGSERIAL PRIMARY KEY,actor_id INTEGER,actor_role TEXT,action TEXT NOT NULL,entity_type TEXT,entity_id INTEGER,before_json TEXT,after_json TEXT,ip_address TEXT,created_at TEXT)")
             cursor.execute("CREATE TABLE IF NOT EXISTS notifications(id BIGSERIAL PRIMARY KEY,user_id INTEGER NOT NULL,user_role TEXT NOT NULL,title TEXT NOT NULL,body TEXT,notification_type TEXT DEFAULT 'info',read_at TEXT,created_at TEXT)")
-            cursor.execute("INSERT OR IGNORE INTO admin_users(username, password_hash, full_name, created_date) VALUES(%s, %s, %s, %s)", ("admin", generate_password_hash("admin123"), "Power Gym Admin", datetime.today().strftime("%Y-%m-%d")))
+            cursor.execute("INSERT OR IGNORE INTO admin_users(username, password_hash, full_name, created_date) VALUES(%s, %s, %s, %s)", ("admin", generate_password_hash("admin123"), "Fit Nation Admin", datetime.today().strftime("%Y-%m-%d")))
             cursor.execute("SELECT id FROM members WHERE member_code IS NULL OR member_code = ''")
             for row in cursor.fetchall():
                 cursor.execute("UPDATE members SET member_code=%s WHERE id=%s", (generate_member_code(row["id"]), row["id"]))
@@ -367,7 +367,7 @@ def initialize_database():
                 cursor.execute("ALTER TABLE customer_users ADD COLUMN member_id INTEGER")
             cursor.execute("CREATE TABLE IF NOT EXISTS audit_log(id INTEGER PRIMARY KEY AUTOINCREMENT,actor_id INTEGER,actor_role TEXT,action TEXT NOT NULL,entity_type TEXT,entity_id INTEGER,before_json TEXT,after_json TEXT,ip_address TEXT,created_at TEXT)")
             cursor.execute("CREATE TABLE IF NOT EXISTS notifications(id INTEGER PRIMARY KEY AUTOINCREMENT,user_id INTEGER NOT NULL,user_role TEXT NOT NULL,title TEXT NOT NULL,body TEXT,notification_type TEXT DEFAULT 'info',read_at TEXT,created_at TEXT)")
-            cursor.execute("INSERT OR IGNORE INTO admin_users(username, password_hash, full_name, created_date) VALUES(?, ?, ?, ?)", ("admin", generate_password_hash("admin123"), "Power Gym Admin", datetime.today().strftime("%Y-%m-%d")))
+            cursor.execute("INSERT OR IGNORE INTO admin_users(username, password_hash, full_name, created_date) VALUES(?, ?, ?, ?)", ("admin", generate_password_hash("admin123"), "Fit Nation Admin", datetime.today().strftime("%Y-%m-%d")))
             cursor.execute("SELECT id FROM members WHERE member_code IS NULL OR member_code = ''")
             for row in cursor.fetchall():
                 cursor.execute("UPDATE members SET member_code=? WHERE id=?", (generate_member_code(row["id"]), row["id"]))

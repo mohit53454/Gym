@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>{% block title %}Power Gym{% endblock %}</title>
+  <title>{% block title %}Fit Nation{% endblock %}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -415,7 +415,7 @@
   <a class="skip-link" href="#main-content">Skip to content</a>
   {% if current_role %}
   <aside class="sidebar" id="sidebar">
-    <a class="sidebar-brand" href="/dashboard"><span class="brand-mark"><i class="fa-solid fa-dumbbell"></i></span>POWER <em>GYM</em></a>
+    <a class="sidebar-brand" href="/dashboard"><span class="brand-mark"><i class="fa-solid fa-dumbbell"></i></span>FIT <em>NATION</em></a>
     <nav class="sidebar-nav">
       {% if current_role == 'admin' %}
       <a href="/dashboard" class="{% if request.path == '/dashboard' %}active{% endif %}"><i class="fa-solid fa-gauge-high"></i> Dashboard</a>
@@ -464,8 +464,8 @@
     {% endwith %}
     <header class="page-header">
       <div class="page-header-main">
-        <span class="eyebrow"><i class="fa-solid fa-bolt"></i> {% block eyebrow %}Power Gym{% endblock %}</span>
-        <h1>{% block heading %}POWER GYM{% endblock %}</h1>
+        <span class="eyebrow"><i class="fa-solid fa-bolt"></i> {% block eyebrow %}Fit Nation{% endblock %}</span>
+        <h1>{% block heading %}FIT NATION{% endblock %}</h1>
         <p>{% block description %}Discipline. Progress. Accountability.{% endblock %}</p>
       </div>
       <div class="actions">{% block actions %}{% endblock %}</div>

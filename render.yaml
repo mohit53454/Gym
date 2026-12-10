@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: power-gym
+    name: fit-nation
     runtime: python
     plan: free
     buildCommand: pip install -r requirements.txt
