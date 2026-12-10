@@ -51,7 +51,7 @@ PLAN_DURATIONS = {
 }
 
 
-PRIMARY_DB = os.path.join(tempfile.gettempdir(), "power_gym.db")
+PRIMARY_DB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "power_gym.db")
 
 # Simple in-memory login rate limiter
 LOGIN_ATTEMPTS = {}
@@ -83,7 +83,7 @@ def record_login_failure():
 
 def clear_login_failures():
     LOGIN_ATTEMPTS.pop(_login_key(), None)
-FALLBACK_DB = os.path.join(tempfile.gettempdir(), "power_gym_fallback.db")
+FALLBACK_DB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "power_gym_fallback.db")
 DATABASE_URL = os.environ.get("DATABASE_URL") or os.environ.get("SUPABASE_DB_URL")
 USE_POSTGRES = bool(DATABASE_URL)
 POSTGRES_POOL = None
