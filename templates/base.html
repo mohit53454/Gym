@@ -87,7 +87,7 @@
     .sidebar-user strong { color: #fff; display: block; font-size: 0.86rem; }
     .sidebar-search input { width: 100%; padding: 8px 11px; font-size: 0.84rem; }
     .sidebar-overlay { display: none; }
-    .main-wrap { margin-left: 248px; min-height: 100vh; }
+    .main-wrap { margin-left: 248px; min-height: 100vh; position: relative; z-index: 1; }
     .topbar { display: none; }
     .mobile-bar { display: none; }
 
@@ -408,6 +408,18 @@
       .page-header .actions { width: 100%; }
       .page-header .actions .btn { flex: 1; }
     }
+    /* 3D background canvas */
+    #bg3d {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      z-index: 0;
+      pointer-events: none;
+      opacity: 0.55;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #bg3d { display: none; }
+    }
     /* Cursor-following glow texture */
     .cursor-glow {
       position: fixed;
@@ -428,6 +440,7 @@
   {% block extra_head %}{% endblock %}
 </head>
 <body>
+  <canvas id="bg3d" aria-hidden="true"></canvas>
   <div class="cursor-glow" id="cursorGlow" aria-hidden="true"></div>
   <a class="skip-link" href="#main-content">Skip to content</a>
   {% if current_role %}
@@ -519,6 +532,76 @@
     }
   </script>
   {% block scripts %}{% endblock %}
+  <script type="module">
+    import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+    (function () {
+      const canvas = document.getElementById('bg3d');
+      if (!canvas) return;
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 100);
+      camera.position.z = 6;
+      const renderer = new THREE.WebGLRenderer({ canvas: canvas, alpha: true, antialias: true });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+
+      // Particle field
+      const count = 700;
+      const pos = new Float32Array(count * 3);
+      for (let i = 0; i < count; i++) {
+        pos[i*3] = (Math.random() - 0.5) * 14;
+        pos[i*3+1] = (Math.random() - 0.5) * 10;
+        pos[i*3+2] = (Math.random() - 0.5) * 10;
+      }
+      const pGeo = new THREE.BufferGeometry();
+      pGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      const pMat = new THREE.PointsMaterial({ color: 0xe11d48, size: 0.035, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending });
+      const points = new THREE.Points(pGeo, pMat);
+      scene.add(points);
+
+      // Wireframe icosahedron
+      const ico = new THREE.Mesh(
+        new THREE.IcosahedronGeometry(1.6, 1),
+        new THREE.MeshBasicMaterial({ color: 0xe11d48, wireframe: true, transparent: true, opacity: 0.25 })
+      );
+      scene.add(ico);
+
+      // Torus ring
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(2.4, 0.02, 8, 64),
+        new THREE.MeshBasicMaterial({ color: 0xff4d6d, transparent: true, opacity: 0.35 })
+      );
+      ring.rotation.x = Math.PI / 2.5;
+      scene.add(ring);
+
+      let mx = 0, my = 0;
+      document.addEventListener('mousemove', (e) => {
+        mx = (e.clientX / window.innerWidth) * 2 - 1;
+        my = -(e.clientY / window.innerHeight) * 2 + 1;
+      });
+
+      const clock = new THREE.Clock();
+      function animate() {
+        requestAnimationFrame(animate);
+        const t = clock.getElapsedTime();
+        points.rotation.y = t * 0.05;
+        points.rotation.x = Math.sin(t * 0.1) * 0.1;
+        ico.rotation.x = t * 0.15 + my * 0.4;
+        ico.rotation.y = t * 0.2 + mx * 0.4;
+        ring.rotation.z = t * 0.1;
+        camera.position.x += (mx * 0.6 - camera.position.x) * 0.05;
+        camera.position.y += (my * 0.4 - camera.position.y) * 0.05;
+        camera.lookAt(0, 0, 0);
+        renderer.render(scene, camera);
+      }
+      animate();
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+    })();
+  </script>
   <script>
     (function(){
       var g = document.getElementById('cursorGlow');
