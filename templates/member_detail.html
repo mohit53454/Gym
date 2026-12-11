@@ -31,9 +31,9 @@
   </section>
 
   <section class="panel">
-    <div class="section-title"><div><h3>Attendance QR</h3><p>Scan on the customer side for check-in</p></div></div>
+    <div class="section-title"><div><h3>Attendance QR</h3><p>Scan on the member side for check-in</p></div></div>
     <div id="member-qr" style="display:grid; place-items:center; padding:16px; background:rgba(255,255,255,0.04); border-radius:18px; border:1px solid var(--border-soft); min-height:260px;"></div>
-    <p class="note" style="margin-top:12px;">If camera scan is not available, enter <strong style="color:#fecdd3;">{{ member['member_code'] }}</strong> manually on the customer screen.</p>
+    <p class="note" style="margin-top:12px;">If camera scan is not available, enter <strong style="color:#fecdd3;">{{ member['member_code'] }}</strong> manually on the member screen.</p>
     {% if member['trainer_name'] %}
     <div class="card" style="margin-top:16px;">
       <strong>Trainer</strong>

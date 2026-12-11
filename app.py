@@ -41,7 +41,7 @@ if psycopg2 is not None:
     DB_INTEGRITY_ERRORS = DB_INTEGRITY_ERRORS + (psycopg2.IntegrityError,)
 
 app = Flask(__name__)
-app.secret_key = os.environ.get("SECRET_KEY", "power-gym-secret-key")
+app.secret_key = os.environ.get("SECRET_KEY", "fit-nation-secret-key")
 
 PLAN_DURATIONS = {
     "Basic (1 month)": 30,
@@ -316,6 +316,9 @@ def initialize_database():
             cursor.execute("CREATE TABLE IF NOT EXISTS payments(id BIGSERIAL PRIMARY KEY,member_id INTEGER NOT NULL,amount INTEGER NOT NULL,payment_date TEXT NOT NULL,payment_type TEXT DEFAULT 'monthly')")
             cursor.execute("CREATE TABLE IF NOT EXISTS renewal_reminders(id BIGSERIAL PRIMARY KEY,member_id INTEGER NOT NULL,reminder_date TEXT,message_sent INTEGER DEFAULT 0,reminder_type TEXT,created_date TEXT)")
             cursor.execute("CREATE TABLE IF NOT EXISTS attendance(id BIGSERIAL PRIMARY KEY,member_id INTEGER NOT NULL,attendance_date TEXT NOT NULL,check_in_time TEXT,check_out_time TEXT)")
+            cursor.execute("CREATE TABLE IF NOT EXISTS slots(id BIGSERIAL PRIMARY KEY,name TEXT NOT NULL,start_time TEXT,end_time TEXT,capacity INTEGER DEFAULT 20,status TEXT DEFAULT 'active',created_date TEXT)")
+            if not column_exists(cursor, "members", "slot_id"):
+                cursor.execute("ALTER TABLE members ADD COLUMN slot_id INTEGER")
             cursor.execute("CREATE TABLE IF NOT EXISTS admin_users(id BIGSERIAL PRIMARY KEY,username TEXT NOT NULL UNIQUE,password_hash TEXT NOT NULL,full_name TEXT NOT NULL,created_date TEXT)")
             if not column_exists(cursor, "admin_users", "admin_role"):
                 cursor.execute("ALTER TABLE admin_users ADD COLUMN admin_role TEXT DEFAULT 'owner'")
@@ -380,6 +383,9 @@ def initialize_database():
             cursor.execute("CREATE TABLE IF NOT EXISTS payments(id INTEGER PRIMARY KEY AUTOINCREMENT,member_id INTEGER NOT NULL,amount INTEGER NOT NULL,payment_date TEXT NOT NULL,payment_type TEXT DEFAULT 'monthly')")
             cursor.execute("CREATE TABLE IF NOT EXISTS renewal_reminders(id INTEGER PRIMARY KEY AUTOINCREMENT,member_id INTEGER NOT NULL,reminder_date TEXT,message_sent INTEGER DEFAULT 0,reminder_type TEXT,created_date TEXT)")
             cursor.execute("CREATE TABLE IF NOT EXISTS attendance(id INTEGER PRIMARY KEY AUTOINCREMENT,member_id INTEGER NOT NULL,attendance_date TEXT NOT NULL,check_in_time TEXT,check_out_time TEXT)")
+            cursor.execute("CREATE TABLE IF NOT EXISTS slots(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,start_time TEXT,end_time TEXT,capacity INTEGER DEFAULT 20,status TEXT DEFAULT 'active',created_date TEXT)")
+            if not column_exists(cursor, "members", "slot_id"):
+                cursor.execute("ALTER TABLE members ADD COLUMN slot_id INTEGER")
             cursor.execute("CREATE TABLE IF NOT EXISTS admin_users(id INTEGER PRIMARY KEY AUTOINCREMENT,username TEXT NOT NULL UNIQUE,password_hash TEXT NOT NULL,full_name TEXT NOT NULL,created_date TEXT)")
             if not column_exists(cursor, "admin_users", "admin_role"):
                 cursor.execute("ALTER TABLE admin_users ADD COLUMN admin_role TEXT DEFAULT 'owner'")
@@ -1814,6 +1820,9 @@ def customer_portal():
     member = None
     member_payments = []
     member_attendance = []
+    slot = None
+    slot_count = 0
+    slot_checkins = 0
     if row and row["member_id"]:
         cursor.execute("SELECT m.*, t.name AS trainer_name FROM members m LEFT JOIN trainers t ON m.trainer_id = t.id WHERE m.id=?", (row["member_id"],))
         member = cursor.fetchone()
@@ -1821,8 +1830,16 @@ def customer_portal():
         member_payments = cursor.fetchall()
         cursor.execute("SELECT * FROM attendance WHERE member_id=? ORDER BY attendance_date DESC LIMIT 10", (row["member_id"],))
         member_attendance = cursor.fetchall()
+        if member and member["slot_id"]:
+            cursor.execute("SELECT * FROM slots WHERE id=?", (member["slot_id"],))
+            slot = cursor.fetchone()
+            if slot:
+                cursor.execute("SELECT COUNT(*) FROM members WHERE slot_id=?", (slot["id"],))
+                slot_count = cursor.fetchone()[0]
+                cursor.execute("SELECT COUNT(*) FROM attendance a JOIN members m ON a.member_id=m.id WHERE m.slot_id=? AND a.attendance_date=?", (slot["id"], today))
+                slot_checkins = cursor.fetchone()[0]
     conn.close()
-    return render_template("customer_portal.html", today=today, today_count=today_count, recent_scans=recent_scans, member=member, member_payments=member_payments, member_attendance=member_attendance)
+    return render_template("customer_portal.html", today=today, today_count=today_count, recent_scans=recent_scans, member=member, member_payments=member_payments, member_attendance=member_attendance, slot=slot, slot_count=slot_count, slot_checkins=slot_checkins)
 
 
 @app.route("/customer/scan", methods=["POST"])
@@ -1859,6 +1876,72 @@ def customer_scan():
     conn.close()
     flash(f"Attendance marked for {member['name']} at {current_time}.", "success")
     return redirect(url_for("customer_portal"))
+
+
+# ---- Time slots ----
+@app.route("/slots", methods=["GET", "POST"])
+@login_required("admin")
+def slots():
+    conn = connect_db()
+    cursor = conn.cursor()
+    if request.method == "POST":
+        name = request.form.get("name", "").strip()
+        start_time = request.form.get("start_time", "").strip()
+        end_time = request.form.get("end_time", "").strip()
+        try:
+            capacity = int(request.form.get("capacity") or 20)
+        except ValueError:
+            capacity = 20
+        if not name or not start_time or not end_time:
+            conn.close()
+            flash("Fill slot name, start time, and end time.", "error")
+            return redirect(url_for("slots"))
+        cursor.execute("INSERT INTO slots(name,start_time,end_time,capacity,status,created_date) VALUES(?,?,?,?,?,?)",
+                       (name, start_time, end_time, capacity, "active", datetime.today().strftime("%Y-%m-%d")))
+        new_sid = cursor.lastrowid
+        conn.commit()
+        conn.close()
+        log_action("create_slot", entity_type="slots", entity_id=new_sid, after={"name": name})
+        flash("Slot created.", "success")
+        return redirect(url_for("slots"))
+    cursor.execute("SELECT s.*, (SELECT COUNT(*) FROM members m WHERE m.slot_id=s.id) AS member_count FROM slots s ORDER BY s.start_time")
+    slot_rows = cursor.fetchall()
+    cursor.execute("SELECT m.id, m.name, m.member_code, m.slot_id, s.name AS slot_name FROM members m LEFT JOIN slots s ON m.slot_id=s.id ORDER BY m.name")
+    member_rows = cursor.fetchall()
+    conn.close()
+    return render_template("slots.html", slots=slot_rows, members=member_rows)
+
+
+@app.route("/slots/assign", methods=["POST"])
+@login_required("admin")
+def assign_slot():
+    member_id = request.form.get("member_id")
+    slot_id = request.form.get("slot_id") or None
+    if not member_id:
+        flash("Pick a member.", "error")
+        return redirect(url_for("slots"))
+    conn = connect_db()
+    cursor = conn.cursor()
+    cursor.execute("UPDATE members SET slot_id=? WHERE id=?", (slot_id, member_id))
+    conn.commit()
+    conn.close()
+    log_action("assign_slot", entity_type="members", entity_id=member_id, after={"slot_id": slot_id})
+    flash("Slot updated.", "success")
+    return redirect(url_for("slots"))
+
+
+@app.route("/slots/delete/<int:slot_id>", methods=["POST"])
+@login_required("admin")
+def delete_slot(slot_id):
+    conn = connect_db()
+    cursor = conn.cursor()
+    cursor.execute("UPDATE members SET slot_id=NULL WHERE slot_id=?", (slot_id,))
+    cursor.execute("DELETE FROM slots WHERE id=?", (slot_id,))
+    conn.commit()
+    conn.close()
+    log_action("delete_slot", entity_type="slots", entity_id=slot_id)
+    flash("Slot deleted.", "info")
+    return redirect(url_for("slots"))
 
 
 @app.route("/audit_log")

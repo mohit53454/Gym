@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Time Slots{% endblock %}
+{% block eyebrow %}Scheduling{% endblock %}
+{% block heading %}TIME SLOTS{% endblock %}
+{% block description %}Create time slots and assign each member to one slot.{% endblock %}
+{% block content %}
+<div class="grid-2">
+  <section class="panel">
+    <div class="section-title"><div><h3>Create Slot</h3><p>Name and time window</p></div></div>
+    <form method="POST">
+      <div class="field"><label>Slot Name</label><input type="text" name="name" placeholder="Morning A" required></div>
+      <div class="row">
+        <div class="field"><label>Start Time</label><input type="time" name="start_time" required></div>
+        <div class="field"><label>End Time</label><input type="time" name="end_time" required></div>
+      </div>
+      <div class="field"><label>Capacity</label><input type="number" name="capacity" value="20" min="1"></div>
+      <div class="form-actions"><button class="btn btn-primary" type="submit"><i class="fa-solid fa-plus"></i> Create Slot</button></div>
+    </form>
+  </section>
+
+  <section class="panel">
+    <div class="section-title"><div><h3>Assign Member to Slot</h3><p>Each member gets one slot</p></div></div>
+    <form method="POST" action="/slots/assign">
+      <div class="field"><label>Member</label>
+        <select name="member_id" required>
+          <option value="">Select member</option>
+          {% for m in members %}<option value="{{ m['id'] }}">{{ m['name'] }} ({{ m['member_code'] }}) - {{ m['slot_name'] or 'No slot' }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field"><label>Slot</label>
+        <select name="slot_id">
+          <option value="">Remove from slot</option>
+          {% for s in slots %}<option value="{{ s['id'] }}">{{ s['name'] }} ({{ s['start_time'] }}-{{ s['end_time'] }})</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-actions"><button class="btn btn-primary" type="submit"><i class="fa-solid fa-user-check"></i> Save Slot</button></div>
+    </form>
+  </section>
+</div>
+
+<div class="section panel table-wrap">
+  <div class="section-title"><div><h3>All Slots</h3><p>Members assigned per slot</p></div></div>
+  {% if slots %}
+  <table>
+    <thead><tr><th>Slot</th><th>Time</th><th>Capacity</th><th>Assigned</th><th></th></tr></thead>
+    <tbody>
+      {% for s in slots %}
+      <tr>
+        <td><strong>{{ s['name'] }}</strong></td>
+        <td>{{ s['start_time'] }} - {{ s['end_time'] }}</td>
+        <td>{{ s['capacity'] }}</td>
+        <td><span class="badge info">{{ s['member_count'] }}</span></td>
+        <td><form method="POST" action="/slots/delete/{{ s['id'] }}" onsubmit="return confirm('Delete this slot? Members will be unassigned.');"><button class="btn btn-ghost btn-sm" type="submit"><i class="fa-solid fa-trash"></i> Delete</button></form></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+    <div class="empty-state"><div class="icon"><i class="fa-solid fa-clock"></i></div><h3>No slots yet</h3><p>Create the first time slot.</p></div>
+  {% endif %}
+</div>
+{% endblock %}

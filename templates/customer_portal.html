@@ -1,8 +1,8 @@
 {% extends "base.html" %}
-{% block title %}Customer Scanner{% endblock %}
+{% block title %}Member Scanner{% endblock %}
 {% block eyebrow %}Check-in Gate{% endblock %}
 {% block heading %}ATTENDANCE SCANNER{% endblock %}
-{% block description %}A sharp check-in gate for customer-side scanning and manual code entry.{% endblock %}
+{% block description %}A sharp check-in gate for member-side scanning and manual code entry.{% endblock %}
 {% block extra_head %}
 <script src="https://unpkg.com/html5-qrcode" defer></script>
 {% endblock %}
@@ -42,6 +42,16 @@
     <div class="stat-card"><div class="label">Fee Status</div><div class="value" style="font-size:1.1rem;">{{ member['fee_status']|title }}</div></div>
     <div class="stat-card"><div class="label">Trainer</div><div class="value" style="font-size:1.1rem;">{{ member['trainer_name'] or 'Not assigned' }}</div></div>
   </div>
+  {% if slot %}
+  <div class="section-title" style="margin-top:14px;"><div><h3>My Time Slot</h3><p>{{ slot['name'] }}</p></div></div>
+  <div class="grid-2">
+    <div class="stat-card"><div class="label">Time</div><div class="value" style="font-size:1.1rem;">{{ slot['start_time'] }} &ndash; {{ slot['end_time'] }}</div></div>
+    <div class="stat-card"><div class="label">People in my slot</div><div class="value accent" style="font-size:1.4rem;">{{ slot_count }}</div><div class="mini">Capacity {{ slot['capacity'] }}</div></div>
+    <div class="stat-card"><div class="label">Checked in today</div><div class="value accent" style="font-size:1.4rem;">{{ slot_checkins }}</div><div class="mini">In my slot only</div></div>
+  </div>
+  {% else %}
+  <div class="card" style="margin-top:14px;"><strong>No time slot assigned</strong><p class="note" style="margin:4px 0 0;">Ask the gym desk to set your slot time.</p></div>
+  {% endif %}
   {% if member_payments %}
   <div class="section-title" style="margin-top:14px;"><div><h3>My Payments</h3></div></div>
   <div class="table-wrap"><table><thead><tr><th>Date</th><th>Amount</th><th>Type</th></tr></thead><tbody>

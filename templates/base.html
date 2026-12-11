@@ -453,6 +453,7 @@
       <a href="/inquiries" class="{% if request.path.startswith('/inquiries') or request.path.startswith('/add_lead') or request.path.startswith('/add_inquiry') or request.path.startswith('/lead/') %}active{% endif %}"><i class="fa-solid fa-user-plus"></i> Leads</a>
       <a href="/payments" class="{% if request.path.startswith('/payments') or request.path.startswith('/record_payment') or request.path.startswith('/receipt') %}active{% endif %}"><i class="fa-solid fa-indian-rupee-sign"></i> Payments</a>
       <a href="/attendance" class="{% if request.path.startswith('/attendance') or request.path.startswith('/record_attendance') %}active{% endif %}"><i class="fa-solid fa-clipboard-check"></i> Attendance</a>
+      <a href="/slots" class="{% if request.path.startswith('/slots') %}active{% endif %}"><i class="fa-solid fa-clock"></i> Time slots</a>
       <a href="/appointments" class="{% if request.path.startswith('/appointments') %}active{% endif %}"><i class="fa-solid fa-calendar-check"></i> Appointments</a>
       <a href="/classes" class="{% if request.path.startswith('/classes') or request.path.startswith('/book_class') %}active{% endif %}"><i class="fa-solid fa-people-group"></i> Classes</a>
       <a href="/events" class="{% if request.path.startswith('/events') %}active{% endif %}"><i class="fa-solid fa-calendar-star"></i> Events</a>
@@ -466,7 +467,7 @@
       <a href="/archive" class="{% if request.path.startswith('/archive') %}active{% endif %}"><i class="fa-solid fa-box-archive"></i> Archive</a>
       <a href="/audit_log" class="{% if request.path.startswith('/audit_log') %}active{% endif %}"><i class="fa-solid fa-shield-halved"></i> Audit log</a>
       <a href="/notifications" class="{% if request.path.startswith('/notifications') %}active{% endif %}"><i class="fa-solid fa-inbox"></i> Inbox</a>
-      <a href="/admin/customer_accounts" class="{% if request.path.startswith('/admin') %}active{% endif %}"><i class="fa-solid fa-user-gear"></i> Customer accounts</a>
+      <a href="/admin/customer_accounts" class="{% if request.path.startswith('/admin') %}active{% endif %}"><i class="fa-solid fa-user-gear"></i> Member accounts</a>
       <a href="/settings" class="{% if request.path.startswith('/settings') %}active{% endif %}"><i class="fa-solid fa-gear"></i> Settings</a>
       <a href="/reports" class="{% if request.path.startswith('/reports') %}active{% endif %}"><i class="fa-solid fa-chart-line"></i> Reports</a>
       {% else %}

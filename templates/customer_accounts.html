@@ -1,16 +1,16 @@
 {% extends "base.html" %}
-{% block title %}Customer Accounts{% endblock %}
-{% block eyebrow %}Customer Side{% endblock %}
+{% block title %}Member Accounts{% endblock %}
+{% block eyebrow %}Member Side{% endblock %}
 {% block heading %}CUSTOMER ACCOUNTS{% endblock %}
 {% block description %}Create login credentials so members can open the scanner side.{% endblock %}
 {% block actions %}
-<a class="btn btn-ghost" href="/customer/login"><i class="fa-solid fa-mobile-screen-button"></i> Customer Login</a>
+<a class="btn btn-ghost" href="/customer/login"><i class="fa-solid fa-mobile-screen-button"></i> Member Login</a>
 <a class="btn btn-ghost" href="/customer/register"><i class="fa-solid fa-user-plus"></i> Sign-up Page</a>
 {% endblock %}
 {% block content %}
 <div class="grid-2">
   <section class="panel">
-    <div class="section-title"><div><h3>Create Customer Credential</h3><p>New scanner access</p></div></div>
+    <div class="section-title"><div><h3>Create Member Credential</h3><p>New scanner access</p></div></div>
     <form method="POST">
       <div class="field">
         <label>Full Name</label>
@@ -38,7 +38,7 @@
   </section>
 
   <section class="panel table-wrap">
-    <div class="section-title"><div><h3>Existing Customer Accounts</h3><p>Members with scanner access</p></div></div>
+    <div class="section-title"><div><h3>Existing Member Logins</h3><p>Members with scanner access</p></div></div>
     {% if customers %}
     <table>
       <thead><tr><th>Name</th><th>Username</th><th>Linked Member</th><th>Status</th><th>Created</th></tr></thead>
@@ -56,7 +56,7 @@
       </tbody>
     </table>
     {% else %}
-      <div class="empty-state"><div class="icon"><i class="fa-solid fa-users"></i></div><h3>No accounts yet</h3><p>Create the first customer credential.</p></div>
+      <div class="empty-state"><div class="icon"><i class="fa-solid fa-users"></i></div><h3>No accounts yet</h3><p>Create the first member credential.</p></div>
     {% endif %}
   </section>
 </div>
