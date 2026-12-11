@@ -658,10 +658,14 @@ def customer_login():
             session.clear()
             session["user_id"] = customer["id"]
             session["role"] = "customer"
-            flash("Customer login successful.", "success")
+            flash("Member login successful.", "success")
             return redirect(url_for("customer_portal"))
         record_login_failure()
-        flash("Invalid customer username or password.", "error")
+        # Tell the member which part is wrong, so they know what to do next.
+        if not customer:
+            flash("No member account with this username. Click 'New? Create account' to make one.", "error")
+        else:
+            flash("Wrong password for this username. Try again.", "error")
     return render_template("customer_login.html")
 
 
