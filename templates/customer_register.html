@@ -10,7 +10,7 @@
   <div class="panel" style="display:grid; gap:14px;">
     <div>
       <h2 style="margin:0 0 4px; font-family:'Anton',sans-serif; letter-spacing:0.06em; color:#fecdd3;">Create your account</h2>
-      <p class="note" style="margin:0;">Your member code and phone must match the gym records. This links you to your membership.</p>
+      <p class="note" style="margin:0;">Your member code and phone must match the gym records. This links you to your membership. Your name is already in the gym records, so the full name is optional.</p>
     </div>
     <form method="POST">
       <div class="field">
@@ -22,8 +22,8 @@
         <input type="tel" name="phone" placeholder="Phone used at the gym" required inputmode="numeric">
       </div>
       <div class="field">
-        <label>Full Name</label>
-        <input type="text" name="full_name" placeholder="Your name" required autocomplete="name">
+        <label>Full Name (optional)</label>
+        <input type="text" name="full_name" placeholder="Leave empty to use your gym name" autocomplete="name">
       </div>
       <div class="field">
         <label>Username</label>

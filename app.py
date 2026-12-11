@@ -1848,19 +1848,26 @@ def customer_accounts():
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
         member_id = request.form.get("member_id") or None
+        # The full name is optional. Use the linked member name, then the username.
+        display_name = full_name
+        if not display_name and member_id:
+            cursor.execute("SELECT name FROM members WHERE id=?", (member_id,))
+            linked = cursor.fetchone()
+            display_name = linked["name"] if linked else ""
+        display_name = display_name or username
         if len(password) < 4:
             flash("Password must be at least 4 characters.", "error")
-        elif full_name and username and password:
+        elif username and password:
             try:
-                cursor.execute("INSERT INTO customer_users(username, password_hash, full_name, status, created_by_admin_id, created_date, member_id) VALUES(?, ?, ?, 'active', ?, ?, ?)", (username, generate_password_hash(password), full_name, session.get("user_id"), datetime.today().strftime("%Y-%m-%d"), member_id))
+                cursor.execute("INSERT INTO customer_users(username, password_hash, full_name, status, created_by_admin_id, created_date, member_id) VALUES(?, ?, ?, 'active', ?, ?, ?)", (username, generate_password_hash(password), display_name, session.get("user_id"), datetime.today().strftime("%Y-%m-%d"), member_id))
                 new_uid = cursor.lastrowid
                 conn.commit()
                 log_action("create_customer_account", entity_type="customer_users", entity_id=new_uid, after={"username": username, "member_id": member_id})
-                flash("Customer account created successfully.", "success")
+                flash("Member account created successfully.", "success")
             except DB_INTEGRITY_ERRORS:
-                flash("That customer username already exists.", "error")
+                flash("That member username already exists.", "error")
         else:
-            flash("Fill in full name, username, and password.", "error")
+            flash("Fill in username and password.", "error")
     cursor.execute("SELECT cu.*, au.full_name AS admin_name, m.name AS member_name FROM customer_users cu LEFT JOIN admin_users au ON cu.created_by_admin_id = au.id LEFT JOIN members m ON cu.member_id = m.id ORDER BY cu.created_date DESC, cu.id DESC")
     customers = cursor.fetchall()
     cursor.execute("SELECT id, name, member_code FROM members WHERE expiry_date >= ? ORDER BY name", (datetime.today().strftime("%Y-%m-%d"),))
