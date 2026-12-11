@@ -1,32 +1,34 @@
 {% extends "base.html" %}
-{% block title %}Member Scanner{% endblock %}
-{% block eyebrow %}Check-in Gate{% endblock %}
-{% block heading %}ATTENDANCE SCANNER{% endblock %}
-{% block description %}A sharp check-in gate for member-side scanning and manual code entry.{% endblock %}
+{% block title %}My Gym{% endblock %}
+{% block eyebrow %}Member Area{% endblock %}
+{% block heading %}MY GYM{% endblock %}
+{% block description %}Your membership, your time slot, and your check-in.{% endblock %}
 {% block extra_head %}
 <script src="https://unpkg.com/html5-qrcode" defer></script>
 {% endblock %}
 {% block content %}
 <div class="grid-2">
   <section class="panel scanner-box">
-    <div class="section-title"><div><h3>Scan Member QR</h3><p>Allow camera access, then scan the member QR</p></div></div>
+    <div class="section-title"><div><h3>Scan My QR</h3><p>Allow camera access, then scan your own member QR</p></div></div>
     <div id="reader" style="border:1px solid var(--border-soft); box-shadow:0 0 34px rgba(225,29,72,0.14);"></div>
   </section>
 
   <section class="panel">
-    <div class="section-title"><div><h3>Manual Check-in</h3><p>Enter the member code by hand</p></div></div>
+    <div class="section-title"><div><h3>Mark My Attendance</h3><p>Enter your own member code</p></div></div>
     <form method="POST" action="/customer/scan">
       <div class="field">
-        <label>Member Code</label>
+        <label>My Member Code</label>
         <input id="member_code" type="text" name="member_code" placeholder="PGM0001" required>
       </div>
       <div class="form-actions">
-        <button class="btn btn-primary" type="submit"><i class="fa-solid fa-check"></i> Mark Attendance</button>
+        <button class="btn btn-primary" type="submit"><i class="fa-solid fa-check"></i> Check Me In</button>
       </div>
     </form>
     <div class="card" style="margin-top:16px; background:linear-gradient(180deg, rgba(225,29,72,0.10), rgba(10,10,10,0.96));">
-      <strong>Today Check-ins</strong>
-      <div class="value accent" style="font-size:2rem;">{{ today_count }}</div>
+      <strong>Today</strong>
+      <div class="value accent" style="font-size:1.4rem;">
+        {% if my_checked_in %}Checked in at {{ my_checked_in['check_in_time'] }}{% else %}Not checked in yet{% endif %}
+      </div>
       <div class="mini">Date: {{ today }}</div>
     </div>
   </section>
@@ -65,28 +67,11 @@
   </tbody></table></div>
   {% endif %}
 </div>
-{% endif %}
-
-<div class="section panel table-wrap">
-  <div class="section-title"><div><h3>Recent Scans</h3><p>Latest check-ins today</p></div></div>
-  {% if recent_scans %}
-  <table>
-    <thead><tr><th>Date</th><th>Member</th><th>Code</th><th>Check-in</th></tr></thead>
-    <tbody>
-      {% for scan in recent_scans %}
-      <tr>
-        <td>{{ scan['attendance_date'] }}</td>
-        <td><strong>{{ scan['name'] }}</strong></td>
-        <td><span class="badge info">{{ scan['member_code'] }}</span></td>
-        <td><span class="badge success">{{ scan['check_in_time'] }}</span></td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-  {% else %}
-    <div class="empty-state"><div class="icon"><i class="fa-solid fa-qrcode"></i></div><h3>No scans yet</h3><p>Recent check-ins will appear here.</p></div>
-  {% endif %}
+{% else %}
+<div class="section panel">
+  <div class="empty-state"><div class="icon"><i class="fa-solid fa-link"></i></div><h3>No member record linked</h3><p>Ask the gym desk to link your account to your member record.</p></div>
 </div>
+{% endif %}
 {% endblock %}
 {% block scripts %}
 <script>

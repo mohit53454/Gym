@@ -8,7 +8,7 @@ import json
 import sqlite3
 import tempfile
 
-from flask import Flask, flash, redirect, render_template, request, session, url_for
+from flask import Flask, flash, g, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 
 try:
@@ -41,7 +41,9 @@ if psycopg2 is not None:
     DB_INTEGRITY_ERRORS = DB_INTEGRITY_ERRORS + (psycopg2.IntegrityError,)
 
 app = Flask(__name__)
-app.secret_key = os.environ.get("SECRET_KEY", "fit-nation-secret-key")
+# A random per-process key is safe. A fixed fallback key lets anyone forge a login cookie.
+app.secret_key = os.environ.get("SECRET_KEY") or os.urandom(32)
+app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax")
 
 PLAN_DURATIONS = {
     "Basic (1 month)": 30,
@@ -86,6 +88,12 @@ def record_login_failure():
 
 def clear_login_failures():
     LOGIN_ATTEMPTS.pop(_login_key(), None)
+
+def prune_login_attempts():
+    """Keep the in-memory limit map from growing forever."""
+    now = datetime.now().timestamp()
+    for key in [k for k, v in LOGIN_ATTEMPTS.items() if now - v.get("first", 0) > LOGIN_LOCKOUT_SECONDS]:
+        LOGIN_ATTEMPTS.pop(key, None)
 FALLBACK_DB = os.path.join(APP_DIR, "power_gym_fallback.db")
 DATABASE_URL = os.environ.get("DATABASE_URL") or os.environ.get("SUPABASE_DB_URL")
 USE_POSTGRES = bool(DATABASE_URL)
@@ -264,8 +272,14 @@ def connect_db(path=None):
             SQLITE_MEMORY_CONN.row_factory = sqlite3.Row
         return SQLITE_MEMORY_CONN
     target = path or database_path()
-    conn = sqlite3.connect(target, check_same_thread=False)
+    conn = sqlite3.connect(target, check_same_thread=False, timeout=15)
     conn.row_factory = sqlite3.Row
+    try:
+        conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute("PRAGMA busy_timeout=15000")
+        conn.execute("PRAGMA synchronous=NORMAL")
+    except sqlite3.OperationalError:
+        pass
     return conn
 
 
@@ -283,6 +297,35 @@ def column_exists(cursor, table_name, column_name):
     cursor.execute(f"PRAGMA table_info({table_name})")
     columns = [row[1] for row in cursor.fetchall()]
     return column_name in columns
+
+
+def create_indexes(cursor):
+    """Indexes keep list and search pages fast as data grows."""
+    for statement in (
+        "CREATE INDEX IF NOT EXISTS idx_members_phone ON members(phone)",
+        "CREATE INDEX IF NOT EXISTS idx_members_code ON members(member_code)",
+        "CREATE INDEX IF NOT EXISTS idx_members_expiry ON members(expiry_date)",
+        "CREATE INDEX IF NOT EXISTS idx_members_slot ON members(slot_id)",
+        "CREATE INDEX IF NOT EXISTS idx_members_trainer ON members(trainer_id)",
+        "CREATE INDEX IF NOT EXISTS idx_members_created ON members(created_date)",
+        "CREATE INDEX IF NOT EXISTS idx_payments_member ON payments(member_id)",
+        "CREATE INDEX IF NOT EXISTS idx_payments_date ON payments(payment_date)",
+        "CREATE INDEX IF NOT EXISTS idx_attendance_member ON attendance(member_id)",
+        "CREATE INDEX IF NOT EXISTS idx_attendance_date ON attendance(attendance_date)",
+        "CREATE INDEX IF NOT EXISTS idx_inquiries_status ON inquiries(status)",
+        "CREATE INDEX IF NOT EXISTS idx_inquiries_followup ON inquiries(follow_up_date)",
+        "CREATE INDEX IF NOT EXISTS idx_customer_users_member ON customer_users(member_id)",
+        "CREATE INDEX IF NOT EXISTS idx_bookings_class ON class_bookings(class_id, status)",
+        "CREATE INDEX IF NOT EXISTS idx_bookings_member ON class_bookings(member_id)",
+        "CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id, user_role, read_at)",
+        "CREATE INDEX IF NOT EXISTS idx_billing_member ON billing_cycles(member_id)",
+        "CREATE INDEX IF NOT EXISTS idx_event_regs_event ON event_registrations(event_id)",
+        "CREATE INDEX IF NOT EXISTS idx_waiver_sigs ON waiver_signatures(waiver_id)",
+    ):
+        try:
+            cursor.execute(statement)
+        except Exception as exc:  # never block startup for an index
+            print(f"Index skipped: {exc}")
 
 
 def initialize_database():
@@ -337,6 +380,7 @@ def initialize_database():
             cursor.execute("CREATE TABLE IF NOT EXISTS event_registrations(id BIGSERIAL PRIMARY KEY,event_id INTEGER NOT NULL,member_id INTEGER,attendee_name TEXT,attendee_phone TEXT,status TEXT DEFAULT 'registered',created_date TEXT)")
             cursor.execute("CREATE TABLE IF NOT EXISTS marketing_campaigns(id BIGSERIAL PRIMARY KEY,title TEXT NOT NULL,channel TEXT DEFAULT 'email',message TEXT,audience TEXT DEFAULT 'all',status TEXT DEFAULT 'draft',sent_count INTEGER DEFAULT 0,created_date TEXT)")
             cursor.execute("CREATE TABLE IF NOT EXISTS trainer_profiles(id BIGSERIAL PRIMARY KEY,trainer_id INTEGER UNIQUE,bio TEXT,specialties TEXT,years_experience INTEGER DEFAULT 0,photo_url TEXT)")
+            create_indexes(cursor)
             cursor.execute("INSERT OR IGNORE INTO admin_users(username, password_hash, full_name, created_date) VALUES(%s, %s, %s, %s)", ("admin", generate_password_hash("admin123"), "Fit Nation Admin", datetime.today().strftime("%Y-%m-%d")))
             cursor.execute("SELECT id FROM members WHERE member_code IS NULL OR member_code = ''")
             for row in cursor.fetchall():
@@ -404,6 +448,7 @@ def initialize_database():
             cursor.execute("CREATE TABLE IF NOT EXISTS event_registrations(id INTEGER PRIMARY KEY AUTOINCREMENT,event_id INTEGER NOT NULL,member_id INTEGER,attendee_name TEXT,attendee_phone TEXT,status TEXT DEFAULT 'registered',created_date TEXT)")
             cursor.execute("CREATE TABLE IF NOT EXISTS marketing_campaigns(id INTEGER PRIMARY KEY AUTOINCREMENT,title TEXT NOT NULL,channel TEXT DEFAULT 'email',message TEXT,audience TEXT DEFAULT 'all',status TEXT DEFAULT 'draft',sent_count INTEGER DEFAULT 0,created_date TEXT)")
             cursor.execute("CREATE TABLE IF NOT EXISTS trainer_profiles(id INTEGER PRIMARY KEY AUTOINCREMENT,trainer_id INTEGER UNIQUE,bio TEXT,specialties TEXT,years_experience INTEGER DEFAULT 0,photo_url TEXT)")
+            create_indexes(cursor)
             cursor.execute("INSERT OR IGNORE INTO admin_users(username, password_hash, full_name, created_date) VALUES(?, ?, ?, ?)", ("admin", generate_password_hash("admin123"), "Fit Nation Admin", datetime.today().strftime("%Y-%m-%d")))
             cursor.execute("SELECT id FROM members WHERE member_code IS NULL OR member_code = ''")
             for row in cursor.fetchall():
@@ -479,10 +524,14 @@ def generate_notifications(user_id):
         cursor.execute("SELECT name, follow_up_date FROM inquiries WHERE follow_up_date IS NOT NULL AND follow_up_date != '' AND follow_up_date <= ? AND status NOT IN ('converted','lost','closed')", (today,))
         for r in cursor.fetchall():
             items.append((f"Follow-up due: {r['name']}", f"Follow-up for {r['name']} was due {r['follow_up_date']}.", "info"))
+        # One query for all unread titles instead of one query per item.
+        cursor.execute("SELECT title FROM notifications WHERE user_id=? AND user_role='admin' AND read_at IS NULL", (user_id,))
+        existing = {r["title"] for r in cursor.fetchall()}
         for title, body, ntype in items:
-            cursor.execute("SELECT COUNT(*) FROM notifications WHERE user_id=? AND user_role='admin' AND title=? AND read_at IS NULL", (user_id, title))
-            if cursor.fetchone()[0] == 0:
-                cursor.execute("INSERT INTO notifications(user_id, user_role, title, body, notification_type, created_at) VALUES(?,?,?,?,?,?)", (user_id, "admin", title, body, ntype, datetime.now().strftime("%Y-%m-%d %H:%M:%S")))
+            if title in existing:
+                continue
+            existing.add(title)
+            cursor.execute("INSERT INTO notifications(user_id, user_role, title, body, notification_type, created_at) VALUES(?,?,?,?,?,?)", (user_id, "admin", title, body, ntype, datetime.now().strftime("%Y-%m-%d %H:%M:%S")))
         conn.commit()
         conn.close()
     except Exception:
@@ -500,6 +549,11 @@ def create_member(cursor, name, phone, plan_name, start_date, fee_status="paid",
 
 
 def get_current_user():
+    """Load the logged-in user once per request (not one query per template)."""
+    if getattr(g, "_current_user_loaded", False):
+        return getattr(g, "_current_user", None)
+    g._current_user_loaded = True
+    g._current_user = None
     user_id = session.get("user_id")
     role = session.get("role")
     if not user_id or not role:
@@ -508,9 +562,9 @@ def get_current_user():
     cursor = conn.cursor()
     table = "admin_users" if role == "admin" else "customer_users"
     cursor.execute(f"SELECT * FROM {table} WHERE id=?", (user_id,))
-    user = cursor.fetchone()
+    g._current_user = cursor.fetchone()
     conn.close()
-    return user
+    return g._current_user
 
 
 def valid_phone(phone):
@@ -557,6 +611,7 @@ def login():
         if is_login_locked():
             flash("Too many failed attempts. Try again in a few minutes.", "error")
             return render_template("login.html")
+        prune_login_attempts()
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
         conn = connect_db()
@@ -587,6 +642,10 @@ def customer_login():
     if session.get("role") == "admin":
         return redirect(url_for("dashboard"))
     if request.method == "POST":
+        if is_login_locked():
+            flash("Too many failed attempts. Try again in a few minutes.", "error")
+            return render_template("customer_login.html")
+        prune_login_attempts()
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
         conn = connect_db()
@@ -595,11 +654,13 @@ def customer_login():
         customer = cursor.fetchone()
         conn.close()
         if customer and check_password_hash(customer["password_hash"], password):
+            clear_login_failures()
             session.clear()
             session["user_id"] = customer["id"]
             session["role"] = "customer"
             flash("Customer login successful.", "success")
             return redirect(url_for("customer_portal"))
+        record_login_failure()
         flash("Invalid customer username or password.", "error")
     return render_template("customer_login.html")
 
@@ -719,13 +780,16 @@ def dashboard():
     chart_labels = []
     new_members_series = []
     attendance_series = []
+    week_start = (datetime.today() - timedelta(days=6)).strftime("%Y-%m-%d")
+    cursor.execute("SELECT created_date AS d, COUNT(*) AS n FROM members WHERE created_date BETWEEN ? AND ? GROUP BY created_date", (week_start, today))
+    members_by_day = {r["d"]: r["n"] for r in cursor.fetchall()}
+    cursor.execute("SELECT attendance_date AS d, COUNT(*) AS n FROM attendance WHERE attendance_date BETWEEN ? AND ? GROUP BY attendance_date", (week_start, today))
+    attendance_by_day = {r["d"]: r["n"] for r in cursor.fetchall()}
     for i in range(6, -1, -1):
         d = (datetime.today() - timedelta(days=i)).strftime("%Y-%m-%d")
         chart_labels.append((datetime.today() - timedelta(days=i)).strftime("%d %b"))
-        cursor.execute("SELECT COUNT(*) FROM members WHERE created_date=?", (d,))
-        new_members_series.append(cursor.fetchone()[0] or 0)
-        cursor.execute("SELECT COUNT(*) FROM attendance WHERE attendance_date=?", (d,))
-        attendance_series.append(cursor.fetchone()[0] or 0)
+        new_members_series.append(members_by_day.get(d, 0))
+        attendance_series.append(attendance_by_day.get(d, 0))
     # Follow-ups due today or overdue
     cursor.execute("SELECT * FROM inquiries WHERE follow_up_date IS NOT NULL AND follow_up_date != '' AND follow_up_date <= ? AND status NOT IN ('converted','lost','closed') ORDER BY follow_up_date ASC LIMIT 20", (today,))
     followups_due = cursor.fetchall()
@@ -1067,13 +1131,6 @@ def new_member():
             trainers = cursor.fetchall()
             conn.close()
             return render_template("new_member.html", trainers=trainers)
-            # still load trainers for the form
-            conn = connect_db()
-            cursor = conn.cursor()
-            cursor.execute("SELECT id, name FROM trainers WHERE status='active' ORDER BY name")
-            trainers = cursor.fetchall()
-            conn.close()
-            return render_template("new_member.html", trainers=trainers)
         conn = connect_db()
         cursor = conn.cursor()
         fee_amount = request.form.get("fee_amount", "").strip()
@@ -1108,7 +1165,6 @@ def member_detail(id):
         days_left = (datetime.strptime(member["expiry_date"], "%Y-%m-%d").date() - datetime.today().date()).days
     except (ValueError, TypeError):
         days_left = None
-    cursor2 = conn.cursor() if False else None
     # billing
     conn2 = connect_db()
     c2 = conn2.cursor()
@@ -1260,6 +1316,11 @@ def book_class(class_id):
     member_id = request.form.get("member_id")
     cursor.execute("SELECT capacity FROM classes WHERE id=?", (class_id,))
     c = cursor.fetchone()
+    cursor.execute("SELECT id FROM class_bookings WHERE class_id=? AND member_id=? AND status IN ('booked','waitlist')", (class_id, member_id))
+    if cursor.fetchone():
+        conn.close()
+        flash("This member already has a booking for this class.", "info")
+        return redirect("/classes")
     cursor.execute("SELECT COUNT(*) AS n FROM class_bookings WHERE class_id=? AND status='booked'", (class_id,))
     booked = cursor.fetchone()["n"]
     status = "booked"
@@ -1654,6 +1715,10 @@ def record_payment(member_id):
             conn.close()
             flash("Amount must be a number.", "error")
             return redirect(f"/record_payment/{member_id}")
+        if amount_int <= 0:
+            conn.close()
+            flash("Amount must be more than zero.", "error")
+            return redirect(f"/record_payment/{member_id}")
         cursor.execute("INSERT INTO payments(member_id, amount, payment_date, payment_type) VALUES(?, ?, ?, ?)", (member_id, amount_int, payment_date, payment_type))
         new_pid = cursor.lastrowid
         if amount_int > 0:
@@ -1810,11 +1875,7 @@ def customer_portal():
     conn = connect_db()
     cursor = conn.cursor()
     today = datetime.today().strftime("%Y-%m-%d")
-    cursor.execute("SELECT a.attendance_date, a.check_in_time, m.name, m.member_code FROM attendance a JOIN members m ON a.member_id = m.id ORDER BY a.id DESC LIMIT 8")
-    recent_scans = cursor.fetchall()
-    cursor.execute("SELECT COUNT(*) FROM attendance WHERE attendance_date=?", (today,))
-    today_count = cursor.fetchone()[0]
-    # linked member for this customer
+    # A member sees only their own data, never other members' records.
     cursor.execute("SELECT member_id FROM customer_users WHERE id=?", (session.get("user_id"),))
     row = cursor.fetchone()
     member = None
@@ -1823,6 +1884,7 @@ def customer_portal():
     slot = None
     slot_count = 0
     slot_checkins = 0
+    my_checked_in = None
     if row and row["member_id"]:
         cursor.execute("SELECT m.*, t.name AS trainer_name FROM members m LEFT JOIN trainers t ON m.trainer_id = t.id WHERE m.id=?", (row["member_id"],))
         member = cursor.fetchone()
@@ -1830,6 +1892,8 @@ def customer_portal():
         member_payments = cursor.fetchall()
         cursor.execute("SELECT * FROM attendance WHERE member_id=? ORDER BY attendance_date DESC LIMIT 10", (row["member_id"],))
         member_attendance = cursor.fetchall()
+        cursor.execute("SELECT * FROM attendance WHERE member_id=? AND attendance_date=?", (row["member_id"], today))
+        my_checked_in = cursor.fetchone()
         if member and member["slot_id"]:
             cursor.execute("SELECT * FROM slots WHERE id=?", (member["slot_id"],))
             slot = cursor.fetchone()
@@ -1839,7 +1903,7 @@ def customer_portal():
                 cursor.execute("SELECT COUNT(*) FROM attendance a JOIN members m ON a.member_id=m.id WHERE m.slot_id=? AND a.attendance_date=?", (slot["id"], today))
                 slot_checkins = cursor.fetchone()[0]
     conn.close()
-    return render_template("customer_portal.html", today=today, today_count=today_count, recent_scans=recent_scans, member=member, member_payments=member_payments, member_attendance=member_attendance, slot=slot, slot_count=slot_count, slot_checkins=slot_checkins)
+    return render_template("customer_portal.html", today=today, my_checked_in=my_checked_in, member=member, member_payments=member_payments, member_attendance=member_attendance, slot=slot, slot_count=slot_count, slot_checkins=slot_checkins)
 
 
 @app.route("/customer/scan", methods=["POST"])
@@ -1852,14 +1916,23 @@ def customer_scan():
         return redirect(url_for("customer_portal"))
     conn = connect_db()
     cursor = conn.cursor()
-    cursor.execute("SELECT * FROM members WHERE member_code=?", (member_code,))
+    cursor.execute("SELECT member_id FROM customer_users WHERE id=?", (session.get("user_id"),))
+    own = cursor.fetchone()
+    if not own or not own["member_id"]:
+        conn.close()
+        flash("Your account is not linked to a member yet. Ask the gym desk.", "error")
+        return redirect(url_for("customer_portal"))
+    cursor.execute("SELECT * FROM members WHERE id=?", (own["member_id"],))
     member = cursor.fetchone()
     if not member:
         conn.close()
-        flash("Member code not found.", "error")
+        flash("Member record not found.", "error")
         return redirect(url_for("customer_portal"))
-
-        
+    # A member may only check in with their own code.
+    if (member["member_code"] or "").upper() != member_code:
+        conn.close()
+        flash("That is not your member code. You can only check in yourself.", "error")
+        return redirect(url_for("customer_portal"))
     today = datetime.today().strftime("%Y-%m-%d")
     if member["expiry_date"] < today:
         conn.close()
@@ -1922,6 +1995,18 @@ def assign_slot():
         return redirect(url_for("slots"))
     conn = connect_db()
     cursor = conn.cursor()
+    if slot_id:
+        cursor.execute("SELECT capacity FROM slots WHERE id=?", (slot_id,))
+        slot_row = cursor.fetchone()
+        cursor.execute("SELECT COUNT(*) FROM members WHERE slot_id=?", (slot_id,))
+        used = cursor.fetchone()[0]
+        cursor.execute("SELECT slot_id FROM members WHERE id=?", (member_id,))
+        current = cursor.fetchone()
+        already_in_slot = current and str(current["slot_id"]) == str(slot_id)
+        if slot_row and not already_in_slot and used >= (slot_row["capacity"] or 20):
+            conn.close()
+            flash("That slot is full. Choose another slot or raise its capacity.", "error")
+            return redirect(url_for("slots"))
     cursor.execute("UPDATE members SET slot_id=? WHERE id=?", (slot_id, member_id))
     conn.commit()
     conn.close()

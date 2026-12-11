@@ -550,10 +550,10 @@
       camera.position.z = 6;
       const renderer = new THREE.WebGLRenderer({ canvas: canvas, alpha: true, antialias: true });
       renderer.setSize(window.innerWidth, window.innerHeight);
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25));
 
-      // Particle field
-      const count = 700;
+      // Particle field (fewer points on phones to save battery)
+      const count = window.innerWidth < 768 ? 220 : 700;
       const pos = new Float32Array(count * 3);
       for (let i = 0; i < count; i++) {
         pos[i*3] = (Math.random() - 0.5) * 14;
@@ -590,6 +590,7 @@
       const clock = new THREE.Clock();
       function animate() {
         requestAnimationFrame(animate);
+        if (document.hidden) return; // pause when the tab is in the background
         const t = clock.getElapsedTime();
         points.rotation.y = t * 0.05;
         points.rotation.x = Math.sin(t * 0.1) * 0.1;
