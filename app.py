@@ -2277,6 +2277,13 @@ def server_error(_e):
 
 initialize_database()
 
+# Show which database this process uses. Render logs then show if a cloud
+# database is missing, because accounts saved on the local file vanish on restart.
+if USE_POSTGRES:
+    print("[startup] Database: cloud Postgres. Data is kept between restarts.")
+else:
+    print(f"[startup] Database: local SQLite file {database_path()}. Data is lost when the server restarts.")
+
 
 if __name__ == "__main__":
     app.run(host=os.environ.get("HOST", "0.0.0.0"), port=int(os.environ.get("PORT", 5000)), debug=False)
