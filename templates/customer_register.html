@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Create Customer Account{% endblock %}
+{% block auth_content %}
+<div class="auth-card">
+  <div class="auth-brand">
+    <span class="eyebrow" style="background:rgba(255,255,255,0.12); color:#fff;"><i class="fa-solid fa-id-card"></i> Customer Sign-up</span>
+    <h1>FIT NATION</h1>
+    <p>Use the member code and phone from the gym desk.</p>
+  </div>
+  <div class="panel" style="display:grid; gap:14px;">
+    <div>
+      <h2 style="margin:0 0 4px; font-family:'Anton',sans-serif; letter-spacing:0.06em; color:#fecdd3;">Create your account</h2>
+      <p class="note" style="margin:0;">Your member code and phone must match the gym records. This links you to your membership.</p>
+    </div>
+    <form method="POST">
+      <div class="field">
+        <label>Member Code</label>
+        <input type="text" name="member_code" placeholder="PGM0001" required autocomplete="off">
+      </div>
+      <div class="field">
+        <label>Phone Number</label>
+        <input type="tel" name="phone" placeholder="Phone used at the gym" required inputmode="numeric">
+      </div>
+      <div class="field">
+        <label>Full Name</label>
+        <input type="text" name="full_name" placeholder="Your name" required autocomplete="name">
+      </div>
+      <div class="field">
+        <label>Username</label>
+        <input type="text" name="username" placeholder="Choose a username" required autocomplete="username">
+      </div>
+      <div class="field">
+        <label>Password</label>
+        <input type="password" name="password" placeholder="Min 4 characters" required autocomplete="new-password">
+      </div>
+      <div class="field">
+        <label>Confirm Password</label>
+        <input type="password" name="confirm_password" placeholder="Repeat the password" required autocomplete="new-password">
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-primary" type="submit"><i class="fa-solid fa-user-plus"></i> Create Account</button>
+        <a class="btn btn-ghost" href="/customer/login"><i class="fa-solid fa-arrow-left"></i> Back to Login</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
